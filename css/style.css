@@ -1008,6 +1008,12 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
 .dc-name { margin: 8px 0; font-family: var(--font-title); font-weight: 600; font-size: 1.9rem; line-height: 1.1; color: var(--text); }
 .dc-address { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
 .dc-brigadiers { margin: 6px 0 0; color: var(--text); font-size: 0.875rem; font-weight: 500; }
+/* Reco card: dinners of my clubs held at this restaurant */
+.reco-club-dinners { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.reco-dinners-title { margin-bottom: 6px; }
+.reco-dinner-list { list-style: none; margin: 0; padding: 0; }
+.reco-dinner-link { display: inline-block; padding: 6px 0; color: var(--brass); font-size: 0.9rem; font-weight: 500; text-underline-offset: 3px; }
+.reco-dinner-count { color: var(--muted); font-weight: 400; }
 /* Who attended (past dinners): short names wrapped as a comma-free list of small chips */
 .dc-attendees { margin: 14px 0 4px; }
 .dc-attendees-title { margin-bottom: 8px; }

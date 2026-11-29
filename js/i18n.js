@@ -420,6 +420,8 @@
     'Replies': 'Réponses',
     'Attendees': 'Participants',
     'Save attendees': 'Enregistrer les participants',
+    'Club dinner here': 'Dîner du club ici',
+    'Club dinners here': 'Dîners du club ici',
     'Add': 'Ajouter',
     'No member matches.': 'Aucun membre ne correspond.',
     'Members found': 'Membres trouvés',
@@ -545,6 +547,7 @@
       return what + ' ' + t(m[2]);
     }],
     [/^Attendees \((\d+)\)$/, 'Participants ($1)'],
+    [/^1 attendee$/, '1 participant'],
     [/^(\d+) attendees?$/, function (m) { return m[1] + (m[1] === '1' ? ' participant' : ' participants'); }],
     [/^Saved: (\d+) attendees?\.$/, function (m) { return 'Enregistré : ' + m[1] + (m[1] === '1' ? ' participant.' : ' participants.'); }],
     [/^Remove (?!.* from the club$)(.+)$/, 'Retirer $1'],
