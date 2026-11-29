@@ -287,7 +287,72 @@
     place.comments.forEach(function (c) { list.appendChild(commentLine(c, true)); });
     if (!place.comments.length) list.appendChild(el('li', { className: 'muted small', text: 'No recos you can see.' }));
     box.appendChild(list);
+    box.appendChild(clubDinnersSlot(place));   // filled when this restaurant hosted a dinner of one of my clubs
     return box;
+  }
+
+  // ---- Club dinners held at a reco's restaurant ----
+  // For each club the member belongs to, club_dinner_map(club) lists that club's dinners (the database
+  // answers only to members of that club). Past dinners at this venue appear on the reco card, newest
+  // first, each with its attendee count (past_dinner_attendees: members of that club only) and a link
+  // to the dinner in the Dinners view. Nothing at all for clubs the member is not in.
+  var memberClubs = [];          // [{ club_id, name }] where the member has a role
+  var venueDinnersPromise = null;
+  function venueDinners() {
+    if (venueDinnersPromise) return venueDinnersPromise;
+    var today = new Date().toISOString().slice(0, 10);
+    venueDinnersPromise = Promise.all(memberClubs.map(function (c) {
+      return client.rpc('club_dinner_map', { p_club: c.club_id }).then(function (r) {
+        return r.error ? [] : (r.data || []).filter(function (d) { return d.event_date < today; })
+          .map(function (d) { return { club: c, d: d }; });
+      }, function () { return []; });
+    })).then(function (lists) {
+      var byVenue = {};
+      [].concat.apply([], lists).forEach(function (x) { (byVenue[x.d.venue_id] = byVenue[x.d.venue_id] || []).push(x); });
+      Object.keys(byVenue).forEach(function (k) {
+        byVenue[k].sort(function (a, b) { return String(b.d.event_date).localeCompare(String(a.d.event_date)); });
+      });
+      return byVenue;
+    });
+    venueDinnersPromise.catch(function () { venueDinnersPromise = null; });
+    return venueDinnersPromise;
+  }
+  function clubDinnersSlot(place) {
+    var slot = el('div', { className: 'reco-club-dinners' });
+    slot.hidden = true;
+    if (!memberClubs.length) return slot;
+    venueDinners().then(function (byVenue) {
+      var here = byVenue[place.id];
+      if (!here || !here.length || !slot.isConnected) return;
+      var list = el('ul', { className: 'reco-dinner-list' });
+      here.forEach(function (x) {
+        var count = el('span', { className: 'reco-dinner-count' });
+        var link = el('a', { className: 'reco-dinner-link',
+          href: 'recos.html?view=dinners&dinner=' + encodeURIComponent(x.d.event_id) + '&club=' + encodeURIComponent(x.club.club_id) }, [
+          memberClubs.length > 1 ? el('span', { 'data-no-i18n': true, text: x.club.name + ' · ' }) : null,
+          el('span', { 'data-no-i18n': true, text: eyebrowMonth(x.d) }),
+          count
+        ]);
+        link.addEventListener('click', function (e) { e.preventDefault(); goToDinner(x.club.club_id, x.d.event_id); });
+        list.appendChild(el('li', null, [link]));
+        loadAttendees(x.d.event_id).then(function (a) {
+          if (a && a.count) { count.replaceChildren(document.createTextNode(' · '), el('span', { text: a.count === 1 ? '1 attendee' : a.count + ' attendees' })); refitPopup(); }
+        });
+      });
+      slot.replaceChildren(el('p', { className: 'dc-eyebrow reco-dinners-title', text: here.length === 1 ? 'Club dinner here' : 'Club dinners here' }), list);
+      slot.hidden = false;
+      refitPopup();
+    });
+    return slot;
+  }
+  function eyebrowMonth(d) {
+    return d.month || (MONTHS[Number(String(d.event_date).slice(5, 7)) - 1] + '-' + String(d.event_date).slice(2, 4));
+  }
+  // in place: the club becomes current (members of several clubs), Dinners view, that dinner's card
+  async function goToDinner(clubId, eventId) {
+    if (window.NinesClubSwitch) window.NinesClubSwitch.set(clubId);
+    await setMode('events', false);
+    if (!openDinner(eventId)) goHome(true);
   }
 
   // ---- Loading and drawing ----
@@ -1135,9 +1200,12 @@
     });
     return slot;
   }
-  // a desktop popup that grew (names arrived, or "Show all"): let Leaflet resize and place it again
+  // a desktop popup that grew (names arrived, or "Show all"): resize and place it again, keeping its
+  // content (popup.update() would rebuild the card, collapse "Show all" and start the loading again)
   function refitPopup() {
-    if (selected && selected.isPopupOpen && selected.isPopupOpen()) selected.getPopup().update();
+    if (!selected || !selected.isPopupOpen || !selected.isPopupOpen()) return;
+    var popup = selected.getPopup();
+    if (popup._updateLayout && popup._updatePosition) { popup._updateLayout(); popup._updatePosition(); }
   }
 
   function venuePopup(v) {
@@ -1214,6 +1282,7 @@
   N.guardMembersPage().then(async function (access) {
     if (!access) return;
     homeClub = N.pickClub(access, false);
+    memberClubs = (access.clubs || []).filter(function (c) { return c.role; }).map(function (c) { return { club_id: c.club_id, name: c.name }; });
     // the clubs this person can post as (default: this site's club)
     var postable = (access.clubs || []).filter(function (c) { return c.role; });
     postAs.replaceChildren();
