@@ -2667,4 +2667,38 @@ revoke execute on function public.dinner_tally(uuid) from public, anon;
 grant execute on function public.dinner_tally(uuid) to authenticated;
 
 
+
+-- ---------------------------------------------------------------------------
+-- Home: members with the most recos (see migrations/018_top_reco_members.sql)
+-- ---------------------------------------------------------------------------
+
+create or replace function public.top_reco_members(p_club integer, p_limit integer default 3)
+returns table (
+  profile_id    uuid,
+  display_name  text,
+  photo_path    text,
+  reco_count    integer
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.display_name, coalesce(cp.override_photo_path, p.photo_path), count(c.id)::integer
+  from public.club_profiles cp
+  join public.profiles p on p.id = cp.profile_id
+  join public.reco_comments c on c.profile_id = p.id and c.visibility <> 'me'
+  where public.is_member(p_club)
+    and cp.club_id = p_club
+    and cp.listed
+    and exists (select 1 from public.club_access a where a.club_id = p_club and a.email = p.email)
+  group by p.id, p.display_name, cp.override_photo_path, p.photo_path
+  order by count(c.id) desc, lower(p.display_name)
+  limit least(greatest(coalesce(p_limit, 3), 1), 10);
+$$;
+
+revoke execute on function public.top_reco_members(integer, integer) from public, anon;
+grant execute on function public.top_reco_members(integer, integer) to authenticated;
+
+
 commit;

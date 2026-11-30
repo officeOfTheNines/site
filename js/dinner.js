@@ -53,7 +53,7 @@
         ? el('img', { className: 'avatar small', src: url, alt: '', width: '56', height: '56' })
         : el('span', { className: 'avatar small avatar-initials', 'aria-hidden': 'true',
                        text: window.NinesPeople ? window.NinesPeople.initials(b.short_name) : '' });
-      return el('li', null, [face, el('span', { className: 'brigadier-name', 'data-no-i18n': true, text: b.short_name })]);
+      return el('li', { title: b.short_name }, [face, el('span', { className: 'brigadier-name', 'data-no-i18n': true, text: b.short_name })]);
     }));
   }
 
@@ -89,7 +89,7 @@
 
   async function renderPanel(club, row, showClub) {
     var section = el('section', { className: 'panel dinner-panel', 'aria-label': 'Next dinner' });
-    if (showClub) section.appendChild(el('p', { className: 'dinner-club muted', 'data-no-i18n': true, text: club.name }));
+    // kept small: no club name (the club switch shows it) and, for the next dinner, nothing about the venue
 
     if (row.kind === 'last') {
       section.appendChild(el('p', { className: 'dinner-last' }, [
@@ -110,14 +110,12 @@
     }
 
     section.appendChild(el('h2', { className: 'dinner-heading', text: 'Next dinner' }));
-    section.appendChild(el('p', { className: 'dinner-date', 'data-no-i18n': true, text: dayText(row.event_date) }));
-    if (row.venue_name) section.appendChild(el('p', { className: 'dinner-venue' }, [row.event_id ? venueLink(club, row) : el('span', { 'data-no-i18n': true, text: row.venue_name })]));
-    else section.appendChild(el('p', { className: 'dinner-venue muted', text: 'Venue to be announced' }));
-
-    if (row.brigadiers && row.brigadiers.length) {
-      section.appendChild(el('p', { className: 'dinner-label muted', text: 'Brigadiers' }));
-      section.appendChild(await brigadierFaces(row.brigadiers));
-    }
+    var head = el('div', { className: 'dinner-head-row' }, [
+      el('p', { className: 'dinner-date', 'data-no-i18n': true, text: dayText(row.event_date) })
+    ]);
+    // the brigadiers' faces, on the date's row (their names are on the faces' labels)
+    if (row.brigadiers && row.brigadiers.length) head.appendChild(await brigadierFaces(row.brigadiers));
+    section.appendChild(head);
     section.appendChild(tallyBox(row));
 
     // The member's own reply only (never anyone else's). Every rule comes from the database:
@@ -151,7 +149,7 @@
     if (button) {
       button.addEventListener('click', async function () {
         note.textContent = '';
-        var choice = await ask(dayText(row.event_date) + (row.venue_name ? ' · ' + row.venue_name : ''));
+        var choice = await ask(dayText(row.event_date));
         if (!choice) return;
         button.disabled = true;
         var result = await N.client.rpc('rsvp_answer', { p_event: row.event_id, p_answer: choice });

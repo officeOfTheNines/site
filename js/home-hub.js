@@ -53,15 +53,53 @@
     })).addTo(map);
   }
 
-  // "Season 4 · 3 dinners": the newest season and its dinners held so far
-  function seasonText(dinners) {
-    var today = new Date().toISOString().slice(0, 10);
-    if (!dinners.length) return '';
-    var numbers = S ? S.seasonNumbers(dinners) : {};
-    var newest = Math.max.apply(null, dinners.map(function (d) { return numbers[d.event_id] || 0; }));
-    var held = dinners.filter(function (d) { return (numbers[d.event_id] || 0) === newest && d.event_date < today; }).length;
-    if (fr) return 'Saison ' + newest + ' · ' + held + (held === 1 ? ' dîner' : ' dîners');
-    return 'Season ' + newest + ' · ' + held + (held === 1 ? ' dinner' : ' dinners');
+  // "34 dinners so far": every dinner held up to today
+  function totalText(past) {
+    var n = past.length;
+    if (!n) return '';
+    return fr ? n + (n === 1 ? ' dîner à ce jour' : ' dîners à ce jour') : n + (n === 1 ? ' dinner so far' : ' dinners so far');
+  }
+  // A random medallist: one of the dinners that won a medal in its season (top three Overall scores,
+  // as on the Dinners page), with its medal, restaurant and season. A new pick on every visit.
+  function medalPick(past) {
+    if (!S || !past.length) return null;
+    var numbers = S.seasonNumbers(past), bySeason = {};
+    past.forEach(function (d) { (bySeason[numbers[d.event_id] || 0] = bySeason[numbers[d.event_id] || 0] || []).push(d); });
+    var medallists = [];
+    Object.keys(bySeason).forEach(function (k) {
+      var scores = [];
+      bySeason[k].forEach(function (d) { var v = S.scoreOf(d, 'overall'); if (v !== null && scores.indexOf(v) === -1) scores.push(v); });
+      scores.sort(function (a, b) { return b - a; });
+      bySeason[k].forEach(function (d) {
+        var rank = scores.indexOf(S.scoreOf(d, 'overall'));
+        if (rank >= 0 && rank < 3 && S.scoreOf(d, 'overall') !== null) medallists.push({ d: d, medal: ['gold', 'silver', 'bronze'][rank], season: k });
+      });
+    });
+    return medallists.length ? medallists[Math.floor(Math.random() * medallists.length)] : null;
+  }
+  function showPick(node, pick) {
+    if (!node) return;
+    node.replaceChildren();
+    if (!pick) return;
+    node.appendChild(N.el('span', { className: 'home-medal medal medal-' + pick.medal, 'aria-hidden': 'true' }));
+    node.appendChild(N.el('span', { text: pick.d.venue_name + ' · ' + (fr ? 'Saison ' : 'S') + pick.season }));
+    node.title = fr ? 'Un médaillé au hasard' : 'A medal winner, picked at random';
+  }
+
+  // the three members with the most recos (top_reco_members), as overlapping faces
+  async function showFaces(node, rows) {
+    if (!node) return;
+    node.replaceChildren();
+    if (!rows.length) return;
+    var urls = {};
+    try { if (window.NinesPeople) urls = await window.NinesPeople.signedPhotoUrls(rows.map(function (r) { return r.photo_path; })); } catch (e) { urls = {}; }
+    rows.forEach(function (r) {
+      var url = r.photo_path && urls[r.photo_path];
+      node.appendChild(url
+        ? N.el('img', { className: 'home-face', src: url, alt: '', width: '36', height: '36', title: r.display_name })
+        : N.el('span', { className: 'home-face avatar-initials', title: r.display_name, text: window.NinesPeople ? window.NinesPeople.initials(r.display_name) : '' }));
+    });
+    node.setAttribute('aria-label', (fr ? 'Les plus actifs en recos : ' : 'Most recos: ') + rows.map(function (r) { return r.display_name; }).join(', '));
   }
 
   async function render(clubId) {
@@ -71,12 +109,17 @@
     var dinnersNode = document.getElementById('home-dinners-count');
     var results = await Promise.all([
       N.client.rpc('club_dinner_map', { p_club: clubId }),
-      N.client.rpc('directory', { p_club: clubId })
+      N.client.rpc('directory', { p_club: clubId }),
+      N.client.rpc('top_reco_members', { p_club: clubId, p_limit: 3 })
     ]);
     if (mine !== seq) return;   // the club changed meanwhile
     var dinners = results[0].error ? [] : (results[0].data || []);
+    var today = new Date().toISOString().slice(0, 10);
+    var past = dinners.filter(function (d) { return d.event_date < today; });
     setMap(clubId, dinners);
-    if (dinnersNode) dinnersNode.textContent = seasonText(dinners);
+    if (dinnersNode) dinnersNode.textContent = totalText(past);
+    showPick(document.getElementById('home-dinners-pick'), medalPick(past));
+    showFaces(document.getElementById('home-members-faces'), results[2].error ? [] : (results[2].data || []));
     if (membersNode) {
       var n = results[1].error ? null : (results[1].data || []).length;
       membersNode.textContent = n === null ? '' : fr ? n + (n === 1 ? ' membre' : ' membres') : n + (n === 1 ? ' member' : ' members');
