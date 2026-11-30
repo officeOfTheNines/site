@@ -10,13 +10,13 @@
 
   var el = N.el;
   var fr = N.lang === 'fr';
-  var dateFormat = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  var dateFormat = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   var box = null;
   var dialog = null;
   var clubs = [];
 
-  // '2026-12-03' -> "Thursday 3 December 2026", without moving the day across time zones
+  // '2026-12-03' -> "Thu 3 Dec 2026" ("jeu. 3 déc. 2026"), without moving the day across time zones
   function dayText(iso) {
     var p = String(iso).split('-').map(Number);
     return dateFormat.format(new Date(p[0], p[1] - 1, p[2]));
@@ -97,6 +97,15 @@
         document.createTextNode(' '),
         el('strong', null, [row.event_id ? venueLink(club, row) : el('span', { 'data-no-i18n': true, text: row.venue_name })])
       ]));
+      // how many came (past_dinner_attendees: members of that club only; nothing when no list is recorded)
+      if (row.event_id) {
+        var count = el('span', { className: 'dinner-last-count muted' });
+        section.lastChild.appendChild(count);
+        N.client.rpc('past_dinner_attendees', { p_event: row.event_id }).then(function (r) {
+          var n = !r.error && r.data && r.data.length ? r.data[0].attendee_count : 0;
+          if (n) count.replaceChildren(document.createTextNode(' · '), el('span', { text: n === 1 ? '1 attendee' : n + ' attendees' }));
+        }, function () { /* nothing shown */ });
+      }
       return section;
     }
 

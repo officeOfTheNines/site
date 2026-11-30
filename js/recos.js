@@ -623,12 +623,14 @@
     closeCards();
     closeResults();
     addPanel.hidden = false;
+    addOpen.hidden = true;     // the + is not needed while the form is open
     resetAdd();
   }
   function closeAdd() {
     addPanel.hidden = true;
+    addOpen.hidden = mode === 'events' || !canAdd;
     removePressMarker();
-    addOpen.focus();
+    if (!addOpen.hidden) addOpen.focus();
   }
   addOpen.addEventListener('click', function () {
     if (!canAdd) { showError('You need a member profile to add a reco.'); return; }
@@ -913,6 +915,7 @@
       if (result.error) throw result.error;
       var added = result.data && result.data[0];
       addPanel.hidden = true;
+      addOpen.hidden = mode === 'events' || !canAdd;   // the + is back once the form is closed
       removePressMarker();
       submitButton.textContent = 'Add my reco';
       await refresh(added && added.venue_id);
@@ -1344,9 +1347,16 @@
     var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     var linked = params.get('venue');
     var linkedDinner = params.get('view') === 'dinners' && UUID.test(params.get('dinner') || '') ? params.get('dinner') : null;
-    var startMode = params.get('view') === 'dinners' ? 'events' : linked ? 'recos' : readMode();
+    var startMode = params.get('view') === 'dinners' ? 'events' : linked || params.get('add') === '1' ? 'recos' : readMode();
     if (startMode === 'recos') showTip();
     refresh(UUID.test(linked || '') ? linked : null, true).then(async function () {
+      // from the home page's + button: "Add a reco" ready (members who can post); the address bar is tidied
+      if (params.get('add') === '1') {
+        var url = new URL(window.location.href);
+        url.searchParams.delete('add');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+        if (canAdd) { openAdd(); queryInput.focus(); }
+      }
       if (startMode !== 'events') { saveMode('recos'); return; }
       await setMode('events', false);   // the map is already on the club's home
       if (linkedDinner) openDinner(linkedDinner);   // not on the member's map: stays on the home

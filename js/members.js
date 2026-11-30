@@ -20,6 +20,9 @@
     // Next dinner panels (js/dinner.js)
     if (window.NinesDinner) window.NinesDinner.start(access);
 
+    // Map glimpse, Members and Dinners tiles, the + button (js/home-hub.js)
+    if (window.NinesHomeHub) window.NinesHomeHub.start(access);
+
     // Recent activity and My activity (js/activity.js)
     if (window.NinesActivity) window.NinesActivity.start(access);
   });
