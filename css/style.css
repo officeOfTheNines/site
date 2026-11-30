@@ -1348,18 +1348,27 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   background: linear-gradient(to top, rgba(14, 42, 30, 0.95), rgba(14, 42, 30, 0));
 }
 /* round + to add a reco, always at hand (home and map) */
+/* chosen in the playground: 46px, gold 25% inside, frosted 3px, gold + (50%, bold), 2.5px gold ring after a
+   2px gap, no shadow; 17px from the edges (the ring's outer edge) */
 .fab {
-  position: fixed; z-index: 1100; right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom));
-  display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; border: 0; border-radius: 50%;
-  background: var(--brass); color: var(--on-brass); font-size: 2rem; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --fab-size: 46px; --fab-gap: 2px; --fab-ring: 2.5px;
+  position: fixed; z-index: 1100;
+  right: calc(17px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-right));
+  bottom: calc(17px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; justify-content: center; width: var(--fab-size); height: var(--fab-size); border: 0; border-radius: 50%;
+  background: rgba(200, 163, 95, 0.25); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  color: var(--brass); font-size: calc(var(--fab-size) * 0.5); font-weight: 700; line-height: 1; text-decoration: none; cursor: pointer;
+  box-shadow: 0 0 0 var(--fab-gap) var(--page), 0 0 0 calc(var(--fab-gap) + var(--fab-ring)) var(--brass);
 }
-.fab:hover { background: var(--brass-hover); color: var(--on-brass); }
+.fab:hover { background: rgba(200, 163, 95, 0.4); color: var(--brass); }
 .fab:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .fab[hidden] { display: none; }
 .home-hub { padding-bottom: 72px; }   /* room for the + over the end of the feed */
 /* on the map: above the map credits, and out of the way while a card is open */
-.map-fab { bottom: calc(40px + env(safe-area-inset-bottom)); }
+.map-fab {   /* the ring's outer edge level with the bottom of the Recos | Dinners switch, same gap on the right as it has on the left */
+  bottom: calc(32px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-bottom));
+  right: calc(12px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-right));
+}
 body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map-fab { display: none; }
 
 /* Home polish: smaller next-dinner tile, faces on Members, medal pick on Dinners, ringed + */
@@ -1378,7 +1387,6 @@ body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map
 .home-pick { display: flex; align-items: center; gap: 6px; }
 .home-pick:empty { display: none; }
 .home-medal { flex: none; width: 14px; height: 14px; border-radius: 50%; }
-.fab { box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--brass), 0 6px 18px rgba(0, 0, 0, 0.45); }   /* 2px gold ring */
 /* faces only on the home tile (the name stays for screen readers and on hover) */
 .home-hub .dinner-head-row .brigadier-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .home-hub .dinner-head-row .brigadiers { gap: 0; }
