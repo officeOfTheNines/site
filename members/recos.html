@@ -58,7 +58,6 @@
           <button type="button" class="search-clear" id="recos-search-clear" aria-label="Clear search" hidden><span aria-hidden="true">×</span></button>
           <ul id="recos-search-results" class="recos-search-results" role="listbox" aria-label="Matching recos" hidden></ul>
         </div>
-        <button type="button" class="bar-button bar-add" id="add-open" aria-label="Add a reco"><span aria-hidden="true">+</span></button>
       </div>
 
       <div id="recos-scope" class="recos-scope"></div>
@@ -66,6 +65,8 @@
       <!-- Events mode: the club's dinners, coloured by the chosen score (js/dinner-scores.js) -->
       <div id="events-scores" class="events-scores" role="radiogroup" aria-label="Colour the dinners by" hidden></div>
       <p id="events-empty" class="recos-float" hidden>No dinners on the map for this club yet.</p>
+      <!-- Add a reco: round + at the bottom right (hidden in Dinners mode and while a card is open) -->
+      <button type="button" class="fab map-fab" id="add-open" aria-label="Add a reco" title="Add a reco"><span aria-hidden="true">+</span></button>
       <div class="mode-toggle" id="mode-toggle" role="radiogroup" aria-label="Map view">
         <button type="button" class="mode-option" role="radio" data-mode="recos" aria-checked="true" tabindex="0">Recos</button>
         <button type="button" class="mode-option" role="radio" data-mode="events" aria-checked="false" tabindex="-1">Dinners</button>

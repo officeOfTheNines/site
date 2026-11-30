@@ -116,7 +116,7 @@
     var editLink = document.getElementById('edit-profile-link');
     if (editLink) editLink.setAttribute('href', N.withClub('profile.html', club));
     if (exportButton) exportButton.hidden = club.role !== 'admin';
-    if (!club.isHome) document.title = 'Directory: ' + club.name + ' · The Nines';
+    if (!club.isHome) document.title = 'Members: ' + club.name + ' · The Nines';
     N.showState('ready');
     load().catch(function (error) {
       loadingNode.hidden = true;

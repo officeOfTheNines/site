@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bfblobnjrhcacwoqszwh.supabase.co; connect-src https://bfblobnjrhcacwoqszwh.supabase.co wss://bfblobnjrhcacwoqszwh.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bfblobnjrhcacwoqszwh.supabase.co https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com https://d.basemaps.cartocdn.com; connect-src https://bfblobnjrhcacwoqszwh.supabase.co wss://bfblobnjrhcacwoqszwh.supabase.co https://photon.komoot.io; base-uri 'self'; form-action 'self'; object-src 'none'">
   <title>Members · The Nines</title>
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="../favicon.png">
@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="stylesheet" href="../css/style.css">
 </head>
 <body aria-busy="true">
@@ -45,11 +46,10 @@
       </div>
     </section>
 
-    <div data-state="ready" hidden>
-      <h1>Welcome, <span data-slot="name"></span></h1>
-      <p><span class="role-badge" data-slot="role"></span></p>
+    <div data-state="ready" hidden class="home-hub">
+      <p class="home-hello">Welcome, <span data-slot="name" data-no-i18n></span></p>
 
-      <!-- Next dinner, one panel per club the member belongs to (js/dinner.js) -->
+      <!-- Next dinner (or our last one), for the member's current club (js/dinner.js) -->
       <div id="dinner-panels" class="dinner-panels" aria-live="polite"></div>
 
       <section id="profile-prompt" class="panel prompt" hidden aria-labelledby="prompt-heading">
@@ -59,7 +59,25 @@
         <a class="button" href="profile.html">Fill in my profile</a>
       </section>
 
-      <!-- Home sections, one block each. Club news or announcements can go above or below. -->
+      <!-- Quick ways in (js/home-hub.js): a glimpse of the map, then Members and Dinners -->
+      <nav class="home-tiles" aria-label="Shortcuts">
+        <a class="home-tile home-map-tile" href="recos.html">
+          <div id="home-map" class="home-map" aria-hidden="true"></div>
+          <span class="home-tile-label"><span class="home-tile-title">Map</span><span class="home-tile-sub">Recos and dinners</span></span>
+        </a>
+        <div class="home-tile-row">
+          <a class="home-tile" href="directory.html">
+            <span class="home-tile-title">Members</span>
+            <span class="home-tile-sub" id="home-members-count" data-no-i18n></span>
+          </a>
+          <a class="home-tile" href="seasons.html">
+            <span class="home-tile-title">Dinners</span>
+            <span class="home-tile-sub" id="home-dinners-count" data-no-i18n></span>
+          </a>
+        </div>
+      </nav>
+
+      <!-- Home sections, one block each. -->
       <section id="activity-section" class="panel home-section" hidden aria-labelledby="activity-heading">
         <div class="section-head">
           <h2 id="activity-heading">Recent activity</h2>
@@ -85,17 +103,8 @@
         <button type="button" class="button secondary" id="my-activity-more" hidden>Load more</button>
       </section>
 
-      <section class="panel">
-        <h2>Member area</h2>
-        <ul class="link-list">
-          <li><a href="directory.html">Member directory</a></li>
-          <li><a href="recos.html">Recos: restaurants members recommend</a></li>
-          <li><a href="profile.html">Edit my profile</a></li>
-          <li data-admin-only hidden><a href="dinners.html">Dinners and replies</a></li>
-          <li data-admin-only hidden><a href="admin.html">Manage the member list</a></li>
-        </ul>
-        <p class="muted">More is coming here soon.</p>
-      </section>
+      <!-- Add a reco, always at hand (members with a profile; js/home-hub.js shows it) -->
+      <a class="fab" id="home-add" href="recos.html?add=1" aria-label="Add a reco" title="Add a reco" hidden><span aria-hidden="true">+</span></a>
     </div>
 
     <dialog id="rsvp-dialog" class="dialog" aria-labelledby="rsvp-title">
@@ -125,6 +134,10 @@
   <script src="../js/dinner.js"></script>
   <script src="../js/scope.js"></script>
   <script src="../js/activity.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="../js/season-winners.js"></script>
+  <script src="../js/dinner-scores.js"></script>
+  <script src="../js/home-hub.js"></script>
   <script src="../js/members.js"></script>
 </body>
 </html>
