@@ -743,11 +743,18 @@ body.recos-page main { max-width: none; padding: 0; }
   position: fixed; z-index: 1000;
   top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right));
   max-width: 720px; margin: 0 auto;
-  display: flex; align-items: center; gap: 6px; padding: 6px;
-  background: rgba(11, 34, 23, 0.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  border: 1px solid var(--border); border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  display: flex; align-items: center; gap: 8px; padding: 0;
+  background: none; border: 0;   /* no frame: each control floats on the map with a light frosted fill */
 }
+/* frosted, mostly see-through: the map shows through, softly blurred */
+.recos-bar .bar-button, .recos-bar .recos-search input, .recos-bar .club-switch-button {
+  background: rgba(11, 34, 23, 0.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border: 1px solid rgba(243, 237, 224, 0.18); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.recos-bar .recos-search input { border-radius: 999px; padding-left: 16px; }
+.recos-bar .recos-search input::placeholder { color: rgba(243, 237, 224, 0.7); }
+.recos-bar .bar-home { border-radius: 50%; }   /* the home button: a circle */
+.recos-bar .club-switch-button { border-radius: 999px; }
 .bar-button {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
   width: var(--touch); height: var(--touch); padding: 0;
@@ -1348,18 +1355,27 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   background: linear-gradient(to top, rgba(14, 42, 30, 0.95), rgba(14, 42, 30, 0));
 }
 /* round + to add a reco, always at hand (home and map) */
+/* chosen in the playground: 46px, gold 25% inside, frosted 3px, gold + (50%, bold), 2.5px gold ring after a
+   2px gap, no shadow; 17px from the edges (the ring's outer edge) */
 .fab {
-  position: fixed; z-index: 1100; right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom));
-  display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; border: 0; border-radius: 50%;
-  background: var(--brass); color: var(--on-brass); font-size: 2rem; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --fab-size: 46px; --fab-gap: 2px; --fab-ring: 2.5px;
+  position: fixed; z-index: 1100;
+  right: calc(17px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-right));
+  bottom: calc(17px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; justify-content: center; width: var(--fab-size); height: var(--fab-size); border: 0; border-radius: 50%;
+  background: rgba(200, 163, 95, 0.25); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  color: var(--brass); font-size: calc(var(--fab-size) * 0.5); font-weight: 700; line-height: 1; text-decoration: none; cursor: pointer;
+  box-shadow: 0 0 0 var(--fab-gap) var(--page), 0 0 0 calc(var(--fab-gap) + var(--fab-ring)) var(--brass);
 }
-.fab:hover { background: var(--brass-hover); color: var(--on-brass); }
+.fab:hover { background: rgba(200, 163, 95, 0.4); color: var(--brass); }
 .fab:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .fab[hidden] { display: none; }
 .home-hub { padding-bottom: 72px; }   /* room for the + over the end of the feed */
 /* on the map: above the map credits, and out of the way while a card is open */
-.map-fab { bottom: calc(40px + env(safe-area-inset-bottom)); }
+.map-fab {   /* the ring's outer edge level with the bottom of the Recos | Dinners switch, same gap on the right as it has on the left */
+  bottom: calc(32px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-bottom));
+  right: calc(12px + var(--fab-gap) + var(--fab-ring) + env(safe-area-inset-right));
+}
 body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map-fab { display: none; }
 
 /* Home polish: smaller next-dinner tile, faces on Members, medal pick on Dinners, ringed + */
@@ -1378,7 +1394,6 @@ body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map
 .home-pick { display: flex; align-items: center; gap: 6px; }
 .home-pick:empty { display: none; }
 .home-medal { flex: none; width: 14px; height: 14px; border-radius: 50%; }
-.fab { box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--brass), 0 6px 18px rgba(0, 0, 0, 0.45); }   /* 2px gold ring */
 /* faces only on the home tile (the name stays for screen readers and on hover) */
 .home-hub .dinner-head-row .brigadier-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .home-hub .dinner-head-row .brigadiers { gap: 0; }
