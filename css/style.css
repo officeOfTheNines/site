@@ -1264,3 +1264,42 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   .reply-row { grid-template-columns: 1fr; }
   .reply-row .row-actions { justify-content: flex-start; }
 }
+
+/* Dinners page (members/seasons.html): one collapsible table per season */
+.sn-season { padding: 0; margin: 0 0 14px; overflow: hidden; }
+.sn-season > summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 18px;
+  cursor: pointer; list-style: none;
+}
+.sn-season > summary::-webkit-details-marker { display: none; }
+.sn-season > summary::before { content: '▸'; color: var(--brass); transition: transform 0.15s; }
+.sn-season[open] > summary::before { transform: rotate(90deg); }
+.sn-season > summary:focus-visible { outline: 3px solid var(--brass); outline-offset: -3px; }
+.sn-season-title { font-family: var(--font-title); font-size: 1.5rem; font-weight: 600; color: var(--text); }
+.sn-season-meta { font-size: 0.85rem; }
+.sn-table-wrap { padding: 0 8px 10px; }
+.sn-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
+.sn-table th { padding: 6px 2px; color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; }
+.sn-table td { padding: 8px 2px; border-top: 1px solid var(--border); vertical-align: middle; }
+.sn-col-num { width: 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sn-table th.sn-col-score, .sn-table td.sn-col-score { width: 2.6rem; text-align: center; }
+.sn-sort {
+  min-height: 32px; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  color: inherit; font: inherit; font-size: 0.68rem; letter-spacing: 0; text-transform: none;
+}
+.sn-sort.is-on { color: var(--brass); text-decoration: underline; text-underline-offset: 4px; }
+.sn-sort:focus-visible { outline: 3px solid var(--brass); outline-offset: 1px; }
+.sn-venue { display: block; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.sn-meta { display: block; font-size: 0.78rem; line-height: 1.35; }
+.sn-name { white-space: nowrap; }
+.sn-row { cursor: pointer; }
+.sn-row:hover td, .sn-row:focus-visible td { background: rgba(200, 163, 95, 0.08); }
+.sn-row:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
+.sn-score { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75em; height: 2.75em; border-radius: 50%;
+  font-size: 0.7rem; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.sn-score.is-empty { color: var(--muted); font-weight: 400; }
+.sn-score.medal { color: #1d1a12; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4); }
+.medal-gold { background: radial-gradient(circle at 35% 30%, #f6e3a1, #d4a93c 60%, #a87e1f); }
+.medal-silver { background: radial-gradient(circle at 35% 30%, #f4f4f4, #b9bec4 60%, #8a9096); }
+.medal-bronze { background: radial-gradient(circle at 35% 30%, #f0c49a, #c07a3e 60%, #8d5426); }
+@media (min-width: 701px) { .sn-table-wrap { padding: 0 18px 14px; } .sn-table th.sn-col-score, .sn-table td.sn-col-score { width: 5rem; } .sn-sort { font-size: 0.75rem; } }
