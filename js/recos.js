@@ -141,7 +141,15 @@
     if (!/[.!?…]$/.test(body)) body += '.';
     var li = el('li', { className: 'reco-line' });
     var text = el('p', { className: 'reco-text' });
-    text.appendChild(el('span', { className: 'reco-author', 'data-no-i18n': true, text: c.author_label + ', ' + c.club_name + ': ' }));
+    if (c.author_id && window.NinesMemberRecos) {
+      var who = el('button', { type: 'button', className: 'reco-author reco-author-link', 'data-no-i18n': true, text: c.author_label });
+      who.addEventListener('click', function (e) { e.stopPropagation(); window.NinesMemberRecos.open(c.author_id); });
+      text.appendChild(who);
+      text.appendChild(el('span', { className: 'reco-count-slot', 'data-reco-count': c.author_id, 'data-name': c.author_label }));
+      text.appendChild(el('span', { className: 'reco-author', 'data-no-i18n': true, text: ', ' + c.club_name + ': ' }));
+    } else {
+      text.appendChild(el('span', { className: 'reco-author', 'data-no-i18n': true, text: c.author_label + ', ' + c.club_name + ': ' }));
+    }
     text.appendChild(el('span', { 'data-no-i18n': true, text: body + ' ' }));
     text.appendChild(el('span', { className: 'reco-date', 'data-no-i18n': true, text: dateFormat.format(new Date(c.created_at)) }));
     li.appendChild(text);
@@ -288,6 +296,7 @@
     if (!place.comments.length) list.appendChild(el('li', { className: 'muted small', text: 'No recos you can see.' }));
     box.appendChild(list);
     box.appendChild(clubDinnersSlot(place));   // filled when this restaurant hosted a dinner of one of my clubs
+    if (window.NinesMemberRecos) window.NinesMemberRecos.fillCounts(box).then(refitPopup);   // authors' reco counts
     return box;
   }
 
@@ -1285,6 +1294,7 @@
   N.guardMembersPage().then(async function (access) {
     if (!access) return;
     homeClub = N.pickClub(access, false);
+    if (window.NinesMemberRecos) window.NinesMemberRecos.start(access);
     memberClubs = (access.clubs || []).filter(function (c) { return c.role; }).map(function (c) { return { club_id: c.club_id, name: c.name }; });
     // the clubs this person can post as (default: this site's club)
     var postable = (access.clubs || []).filter(function (c) { return c.role; });

@@ -3114,4 +3114,89 @@ grant execute on function public.reco_feed()                      to authenticat
 grant execute on function public.activity_feed(text, integer, timestamptz, integer) to authenticated;
 
 
+
+-- ---------------------------------------------------------------------------
+-- Directory: former members (a card but no access any more) are hidden, like hidden cards.
+-- Same columns as before (former_member is now always false); relations skip them too.
+-- ---------------------------------------------------------------------------
+create or replace function public.member_relations(p_club integer, p_profile_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'profile_id', other.id,
+           'display_name', other.display_name,
+           'relation', case when theirs.is_godson = 1 and mine.is_godson = 0 then 'godson'
+                            when theirs.is_godson = 0 and mine.is_godson = 1 then 'godfather'
+                            else 'co_brigadier' end,
+           'group_id', g.id)
+         order by g.id, other.display_name), '[]'::jsonb)
+  from public.brigadier_groups g
+  join public.brigadier_group_members mine on mine.group_id = g.id and mine.profile_id = p_profile_id
+  join public.brigadier_group_members theirs on theirs.group_id = g.id and theirs.profile_id <> p_profile_id
+  join public.profiles other on other.id = theirs.profile_id
+  join public.club_profiles ocp on ocp.profile_id = other.id and ocp.club_id = p_club
+  where g.club_id = p_club
+    and ocp.listed
+    and exists (select 1 from public.club_access a where a.club_id = p_club and a.email = other.email);
+$$;
+
+create or replace function public.directory(p_club integer)
+returns table (
+  profile_id     uuid,
+  display_name   text,
+  bio            text,
+  photo_path     text,
+  email          text,
+  phone          text,
+  former_member  boolean,
+  foreign_member boolean,
+  co_brigadiers  text[],
+  member_number  integer,
+  club_role      text,
+  occupation     text,
+  other_clubs    text[],
+  address        text,
+  private_fields text[],     -- admins only: of 'email', 'phone', 'address', those other members cannot see
+  relations      jsonb       -- [{ profile_id, display_name, relation: godson | godfather | co_brigadier, group_id }]
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    p.id,
+    p.display_name,
+    cp.bio,
+    coalesce(cp.override_photo_path, p.photo_path),
+    case when cp.show_email or public.is_admin(p_club) then p.email end,
+    case when cp.show_phone or public.is_admin(p_club) then p.phone end,
+    not exists (select 1 from public.club_access a where a.club_id = p_club and a.email = p.email),
+    cp.foreign_member,
+    public.co_brigadier_names(p_club, p.id),
+    cp.member_number,
+    cp.club_role,
+    cp.occupation,
+    cp.other_clubs,
+    case when cp.show_address or public.is_admin(p_club) then cp.address end,
+    case when public.is_admin(p_club) then
+      array_remove(array[case when not cp.show_email then 'email' end,
+                         case when not cp.show_phone then 'phone' end,
+                         case when not cp.show_address then 'address' end], null)
+    end,
+    public.member_relations(p_club, p.id)
+  from public.club_profiles cp
+  join public.profiles p on p.id = cp.profile_id
+  where public.is_member(p_club)
+    and cp.club_id = p_club
+    and cp.listed
+    and exists (select 1 from public.club_access a where a.club_id = p_club and a.email = p.email)   -- former members hidden
+  order by lower(p.display_name);
+$$;
+
+
 commit;

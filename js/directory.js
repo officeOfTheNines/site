@@ -61,6 +61,9 @@
     listNode.replaceChildren();
     people = rows.map(function (row) {
       var card = P.renderCard(row, urls[row.photo_path] || null);
+      // reco count (fork + number; opens their recos), filled by one call below
+      var head = card.querySelector('.card-head');
+      if (head && window.NinesMemberRecos) head.appendChild(N.el('span', { className: 'reco-count-slot', 'data-reco-count': row.profile_id, 'data-name': shortName(row.display_name) }));
       listNode.appendChild(card);
       return { person: row, card: card, key: fold([row.display_name, row.occupation].concat(row.other_clubs || []).join(' | ')) };
     });
@@ -68,9 +71,21 @@
     loadingNode.hidden = true;
     emptyNode.hidden = people.length > 0;
     applyFilter();
+    if (window.NinesMemberRecos) window.NinesMemberRecos.fillCounts(listNode);
   }
 
   search.addEventListener('input', applyFilter);
+
+  // "Jean-Baptiste Solanet" -> "Jean-Baptiste S." (as the database's short names)
+  function shortName(full) {
+    var parts = String(full || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return parts[0] || '';
+    for (var i = 1; i < parts.length; i++) {
+      var c = parts[i].charAt(0);
+      if (c !== c.toLowerCase()) return parts[0] + ' ' + c.toUpperCase() + '.';
+    }
+    return parts[0] + ' ' + parts[parts.length - 1].charAt(0).toUpperCase() + '.';
+  }
 
   // ---- CSV export (admins only: the database gives them every field) ----
   var exportButton = document.getElementById('export-csv');
@@ -111,6 +126,7 @@
   N.guardMembersPage().then(function (access) {
     if (!access) return;
     club = N.pickClub(access, false);
+    if (window.NinesMemberRecos) window.NinesMemberRecos.start(access);
     N.renderClubPicker(document.getElementById('club-picker'), club);
     // (guarded: a browser can briefly pair this script with an older cached page)
     var editLink = document.getElementById('edit-profile-link');

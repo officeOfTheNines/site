@@ -676,6 +676,31 @@
     list.replaceChildren();
     result.data.forEach(function (row) { list.appendChild(el('li', { text: row.email })); });
     section.hidden = false;
+    var blurButton = document.getElementById('make-blurs');
+    if (blurButton) blurButton.addEventListener('click', makeBlurs);
+  }
+
+  // Super admins, once: a blurred copy (<id>/blur.jpg) for every photo saved before migration 019.
+  // Done in this browser with the super admin's own rights; originals are only read, never changed.
+  async function makeBlurs() {
+    var button = document.getElementById('make-blurs');
+    var status = document.getElementById('make-blurs-status');
+    if (!window.NinesPeople || !window.NinesPeople.uploadBlur) return;
+    button.disabled = true;
+    var r = await client.from('profiles').select('id, photo_path').not('photo_path', 'is', null);
+    if (r.error) { status.textContent = N.friendlyError(r.error); button.disabled = false; return; }
+    var rows = r.data || [], done = 0, failed = 0;
+    for (var i = 0; i < rows.length; i++) {
+      status.textContent = (i + 1) + ' / ' + rows.length;
+      try {
+        var d = await client.storage.from('headshots').download(rows[i].photo_path);
+        if (d.error || !d.data) throw d.error || new Error('no file');
+        await window.NinesPeople.uploadBlur(rows[i].id, d.data);
+        done++;
+      } catch (e) { failed++; }
+    }
+    status.textContent = done + ' blurred copies made' + (failed ? ', ' + failed + ' failed' : '') + '.';
+    button.disabled = false;
   }
 
   N.guardMembersPage().then(function (accessInfo) {
