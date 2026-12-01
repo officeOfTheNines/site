@@ -1402,3 +1402,56 @@ body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map
 .home-hub .dinner-head-row .brigadiers li + li { margin-left: -8px; }
 .home-hub .dinner-head-row .avatar.small { border: 2px solid var(--panel); }
 .home-face.avatar-initials, .home-hub .avatar-initials { background: #1d3b2e; color: var(--brass); }
+
+/* ---------- Member recos and member cards (js/member-recos.js) ---------- */
+.reco-count-slot:empty { display: none; }
+.reco-count {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; margin: -8px 0;
+  border: 0; background: none; color: var(--brass); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; vertical-align: middle;
+}
+.reco-count.is-zero { color: var(--muted); font-weight: 400; opacity: 0.7; }
+.reco-count:focus-visible { outline: 3px solid var(--brass); outline-offset: -3px; border-radius: 8px; }
+.card-head .reco-count-slot { display: block; margin-top: 2px; }
+.card-head .reco-count { margin-left: -8px; }
+.reco-author-link, .activity-author-link {
+  padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-decoration-color: rgba(200, 163, 95, 0.6); text-underline-offset: 3px;
+}
+.activity-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 6px 12px 0; }
+.activity-club { font-size: 0.85rem; }
+.following-tag { color: var(--brass); border-color: var(--brass); }
+/* the panel: bottom sheet on phones, side panel on computers */
+.member-sheet-backdrop { position: fixed; inset: 0; z-index: 1190; background: rgba(0, 0, 0, 0.45); }
+.member-sheet-backdrop[hidden], .member-sheet[hidden] { display: none; }
+.member-sheet {
+  position: fixed; z-index: 1200; right: 0; top: 0; bottom: 0; width: min(420px, 100vw); overflow-y: auto;
+  background: var(--panel); border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgba(0, 0, 0, 0.4);
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); outline: none;
+}
+@media (max-width: 700px) {
+  .member-sheet { top: auto; left: 0; width: auto; max-height: 85vh; border-left: 0; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.4); }
+}
+.member-sheet-close {
+  position: sticky; top: 0; float: right; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); font-size: 1.6rem; cursor: pointer;
+}
+.member-sheet-head { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }
+.member-sheet-name { margin: 0; font-family: var(--font-title); font-size: 1.7rem; }
+.member-blur { filter: blur(3px); transform: scale(1.04); }   /* the file itself is the 24 px blurred copy; this only smooths it */
+.member-sheet-actions { margin: 4px 0 16px; }
+.follow-button { min-width: 120px; }
+.member-sheet-recos-title { margin: 16px 0 6px; font-size: 1.05rem; }
+.member-reco-list { list-style: none; margin: 0; padding: 0; }
+.member-reco-list > li { padding: 10px 0; border-top: 1px solid var(--border); }
+.member-reco { display: flex; flex-direction: column; gap: 2px; color: var(--text); text-decoration: none; }
+.member-reco-name { font-weight: 600; }
+.member-reco-meta { font-size: 0.8rem; }
+.member-reco-body { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-reco-map { display: inline-block; margin-top: 4px; padding: 6px 0; color: var(--brass); font-size: 0.85rem; }
+body.has-member-sheet { overflow: hidden; }
+/* the home feed's three options (My clubs | All clubs | Following) fit a 320 px phone */
+#activity-scope { max-width: 100%; }
+#activity-scope .scope-toggle { max-width: 100%; }
+@media (max-width: 400px) {
+  #activity-scope .scope-option { padding-left: 10px; padding-right: 10px; font-size: 0.875rem; }
+}

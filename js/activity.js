@@ -36,8 +36,8 @@
       ? (ev.event_type === 'reco_added' ? 'You added' : 'You commented on')
       : (ev.event_type === 'reco_added' ? 'added' : 'commented on');
     var line = el('p', { className: 'activity-line' });
-    if (!mine) line.appendChild(el('span', { className: 'activity-author', 'data-no-i18n': true, text: ev.author_label + ', ' + ev.club_name }));
-    if (!mine) line.appendChild(document.createTextNode(' '));
+    if (!mine && !ev.author_id) line.appendChild(el('span', { className: 'activity-author', 'data-no-i18n': true, text: ev.author_label + ', ' + ev.club_name }));
+    if (!mine && !ev.author_id) line.appendChild(document.createTextNode(' '));
     line.appendChild(el('span', { text: verb }));
     line.appendChild(document.createTextNode(' '));
     line.appendChild(el('strong', { 'data-no-i18n': true, text: ev.venue_name }));
@@ -54,7 +54,21 @@
     // thumbnail slot, kept for photos: hidden while there is no image
     var thumb = el('span', { className: 'activity-thumb', hidden: !ev.image_path });
 
+    // who wrote it: a visible member's name opens their recos (js/member-recos.js), with their reco count;
+    // "Following" when the member follows them
+    var who = null;
+    if (!mine && ev.author_id && window.NinesMemberRecos) {
+      var name = el('button', { type: 'button', className: 'activity-author activity-author-link', 'data-no-i18n': true, text: ev.author_label });
+      name.addEventListener('click', function () { window.NinesMemberRecos.open(ev.author_id); });
+      who = el('div', { className: 'activity-who' }, [
+        name,
+        el('span', { className: 'activity-club muted', 'data-no-i18n': true, text: ev.club_name }),
+        el('span', { className: 'reco-count-slot', 'data-reco-count': ev.author_id, 'data-name': ev.author_label }),
+        ev.followed ? el('span', { className: 'card-label following-tag', text: 'Following' }) : null
+      ]);
+    }
     return el('li', null, [
+      who,
       el('a', { className: 'activity-card', href: 'recos.html?venue=' + encodeURIComponent(ev.venue_id) }, [
         thumb,
         el('span', { className: 'activity-body' }, [
@@ -88,6 +102,7 @@
         if (result.error) throw result.error;
         var rows = result.data || [];
         rows.forEach(function (ev) { list.appendChild(card(ev, opts.mine)); });
+        if (window.NinesMemberRecos) window.NinesMemberRecos.fillCounts(list);
         if (rows.length) last = rows[rows.length - 1].created_at;
         empty.hidden = list.children.length > 0;
         more.hidden = rows.length < PAGE;
@@ -108,7 +123,8 @@
     if (!section) return;
     section.hidden = false;
     var userId = access.session && access.session.user && access.session.user.id;
-    var scope = window.NinesScope.get(userId);
+    var scope = window.NinesScope.get(userId, true);
+    if (window.NinesMemberRecos) window.NinesMemberRecos.start(access);
 
     var feed = feedList({
       list: 'activity-list', more: 'activity-more', loading: 'activity-loading', empty: 'activity-empty', error: 'activity-error',
@@ -121,7 +137,7 @@
     window.NinesScope.toggle(document.getElementById('activity-scope'), userId, function (value) {
       scope = value;
       feed.load(true);
-    });
+    }, { following: true });
     feed.load(true);
     // "My clubs" follows the member's current club
     if (window.NinesClubSwitch) window.NinesClubSwitch.onChange(function () { feed.load(true); });

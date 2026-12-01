@@ -217,6 +217,26 @@
     });
   }
 
+  // The blurred copy members of other clubs see (<id>/blur.jpg): 24 px, blurred, never the original.
+  // Made in the browser from the photo being saved; the database lets other clubs open only this file.
+  async function blurredCopy(blob) {
+    var img = window.createImageBitmap ? await createImageBitmap(blob) : await loadWithImageElement(blob);
+    var size = 24, canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    var w = img.width, h = img.height, s = Math.min(w, h);
+    if ('filter' in ctx) ctx.filter = 'blur(1.6px)';
+    ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, -2, -2, size + 4, size + 4);
+    if (img.close) img.close();
+    return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.6); });
+  }
+  async function uploadBlur(profileId, blob) {
+    var small = await blurredCopy(blob);
+    if (!small) return;
+    var r = await N.client.storage.from(BUCKET).upload(profileId + '/blur.jpg', small, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
+    if (r.error) throw r.error;
+  }
+
   async function uploadPhoto(profileId, blob) {
     var path = photoPathFor(profileId);
     var result = await N.client.storage.from(BUCKET).upload(path, blob, {
@@ -225,11 +245,12 @@
       cacheControl: '3600'
     });
     if (result.error) throw result.error;
+    try { await uploadBlur(profileId, blob); } catch (e) { /* the photo is saved; the blurred copy can be made again later */ }
     return path;
   }
 
   async function removePhoto(profileId) {
-    var result = await N.client.storage.from(BUCKET).remove([photoPathFor(profileId)]);
+    var result = await N.client.storage.from(BUCKET).remove([photoPathFor(profileId), profileId + '/blur.jpg']);
     if (result.error) throw result.error;
   }
 
@@ -244,6 +265,7 @@
     photoPathFor: photoPathFor,
     clubPhotoPathFor: clubPhotoPathFor,
     signedPhotoUrls: signedPhotoUrls,
+    uploadBlur: uploadBlur,
     renderCard: renderCard,
     formatPhone: formatPhone,
     normalizePhone: normalizePhone,
