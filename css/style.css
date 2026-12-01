@@ -719,7 +719,7 @@ fieldset.field legend { font-weight: 500; margin-bottom: 8px; }
   background: var(--page); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
   font: inherit; cursor: pointer;
 }
-.search-result:hover { border-color: var(--brass); }
+@media (hover: hover) { .search-result:hover { border-color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .search-result-name { font-weight: 600; }
 .visibility-slider { width: 100%; max-width: 360px; height: 44px; accent-color: var(--brass); }
 .visibility-labels { display: flex; justify-content: space-between; max-width: 360px; color: var(--muted); font-size: 0.9rem; }
@@ -761,7 +761,7 @@ body.recos-page main { max-width: none; padding: 0; }
   border-radius: var(--radius); border: 1px solid var(--border); background: transparent; color: var(--text);
   font: inherit; font-size: 1.4rem; line-height: 1; text-decoration: none; cursor: pointer;
 }
-.bar-button:hover { border-color: var(--brass); color: var(--brass); }
+@media (hover: hover) { .bar-button:hover { border-color: var(--brass); color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .bar-button:focus-visible, .recos-search input:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
 .bar-add { background: var(--brass); border-color: var(--brass); color: var(--on-brass); font-size: 1.8rem; font-weight: 600; }
 .bar-add:hover { background: var(--brass-hover); border-color: var(--brass-hover); color: var(--on-brass); }
@@ -912,7 +912,7 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   border: 1px solid var(--border); border-radius: var(--radius); background: transparent; color: var(--text);
   font: inherit; font-size: 0.9rem; font-weight: 500; cursor: pointer;
 }
-.club-switch-button:hover { border-color: var(--brass); }
+@media (hover: hover) { .club-switch-button:hover { border-color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .club-switch-button:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
 .club-switch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .club-switch-caret { color: var(--muted); font-size: 0.8rem; }
@@ -924,7 +924,8 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   width: 100%; min-height: var(--touch); padding: 0 12px; text-align: left; border: 0; border-radius: 8px;
   background: transparent; color: var(--text); font: inherit; cursor: pointer;
 }
-.club-switch-item:hover, .club-switch-item:focus-visible { background: var(--page); outline: 1px solid var(--brass); }
+.club-switch-item:focus-visible { background: var(--page); outline: 1px solid var(--brass); }
+@media (hover: hover) { .club-switch-item:hover { background: var(--page); outline: 1px solid var(--brass); } }
 .club-switch-item[aria-checked="true"] { color: var(--brass); font-weight: 600; }
 .club-switch-item[aria-checked="true"]::before { content: "✓ "; }
 .site-header-inner .club-switch { margin: 0 auto 0 12px; }
@@ -990,7 +991,7 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   flex-shrink: 0; min-height: var(--touch); padding: 0 16px; border: 1px solid var(--border); border-radius: 999px;
   background: transparent; color: var(--text); font: inherit; font-size: 0.875rem; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
-.toggle-btn:hover { border-color: var(--brass); }
+@media (hover: hover) { .toggle-btn:hover { border-color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .toggle-btn[aria-checked="true"] { background: var(--brass); border-color: var(--brass); color: var(--on-brass); font-weight: 600; }
 .toggle-btn:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
 @media (min-width: 760px) { .events-scores { left: 50%; transform: translateX(-50%); } }
@@ -1004,7 +1005,7 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   min-height: var(--touch); min-width: 72px; padding: 0 14px; border: 0; border-radius: 999px;
   background: transparent; color: var(--text); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
-.mode-option:hover { color: var(--brass); }
+@media (hover: hover) { .mode-option:hover { color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .mode-option[aria-checked="true"] { background: var(--brass); color: var(--on-brass); }
 .mode-option:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
 .recos-page .recos-float { bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -1300,7 +1301,8 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
 .sn-meta { display: block; font-size: 0.78rem; line-height: 1.35; }
 .sn-name { white-space: nowrap; }
 .sn-row { cursor: pointer; }
-.sn-row:hover td, .sn-row:focus-visible td { background: rgba(200, 163, 95, 0.08); }
+.sn-row:focus-visible td { background: rgba(200, 163, 95, 0.08); }
+@media (hover: hover) { .sn-row:hover td { background: rgba(200, 163, 95, 0.08); } }
 .sn-row:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
 .sn-score { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75em; height: 2.75em; border-radius: 50%;
   font-size: 0.7rem; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
@@ -1340,7 +1342,7 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   min-height: 88px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--panel); color: var(--text); text-decoration: none; overflow: hidden;
 }
-.home-tile:hover { border-color: var(--brass); }
+@media (hover: hover) { .home-tile:hover { border-color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .home-tile:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
 .home-tile-title { font-family: var(--font-title); font-size: 1.45rem; font-weight: 600; line-height: 1.1; }
 .home-tile-sub { color: var(--muted); font-size: 0.85rem; }
@@ -1367,7 +1369,7 @@ input[type="date"]:focus-visible, input[type="datetime-local"]:focus-visible { b
   color: var(--brass); font-size: calc(var(--fab-size) * 0.5); font-weight: 700; line-height: 1; text-decoration: none; cursor: pointer;
   box-shadow: 0 0 0 var(--fab-gap) var(--page), 0 0 0 calc(var(--fab-gap) + var(--fab-ring)) var(--brass);
 }
-.fab:hover { background: rgba(200, 163, 95, 0.4); color: var(--brass); }
+@media (hover: hover) { .fab:hover { background: rgba(200, 163, 95, 0.4); color: var(--brass); } }   /* not on touch screens: a tap must not leave a highlight behind */
 .fab:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .fab[hidden] { display: none; }
 .home-hub { padding-bottom: 72px; }   /* room for the + over the end of the feed */
