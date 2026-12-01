@@ -1455,3 +1455,6 @@ body.has-member-sheet { overflow: hidden; }
 @media (max-width: 400px) {
   #activity-scope .scope-option { padding-left: 10px; padding-right: 10px; font-size: 0.875rem; }
 }
+/* in the member panel the card sits on the sheet itself: no frame of its own (the × stays at the top right) */
+.member-sheet .member-card { background: none; border: 0; border-radius: 0; padding: 4px 0 0; box-shadow: none; }
+@media (max-width: 400px) { .member-sheet .member-card + .member-sheet-actions { text-align: center; } }   /* the card is centred up to 400px */
