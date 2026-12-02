@@ -278,7 +278,8 @@
 
   function popupContent(place) {
     var box = el('div', { className: 'reco-popup' }, [
-      el('h3', { className: 'reco-place-name', 'data-no-i18n': true, text: place.name })
+      el('h3', { className: 'reco-place-name' }, [el('span', { 'data-no-i18n': true, text: place.name }),
+        window.NinesMemberRecos ? window.NinesMemberRecos.michelin(place.michelin) : null])   // Michelin stars
     ]);
     var addressNode = place.address ? el('p', { className: 'muted small', 'data-no-i18n': true, text: place.address }) : null;
     if (addressNode) box.appendChild(addressNode);
@@ -395,7 +396,8 @@
     (result.data || []).forEach(function (row) {
       var place = byId[row.venue_id];
       if (!place) {
-        place = byId[row.venue_id] = { id: row.venue_id, name: row.venue_name, address: row.address, lat: row.lat, lng: row.lng, comments: [] };
+        place = byId[row.venue_id] = { id: row.venue_id, name: row.venue_name, address: row.address, lat: row.lat, lng: row.lng, comments: [],
+                                       michelin: row.michelin_stars };
         places.push(place);
       }
       if (row.comment_id) place.comments.push(row);
