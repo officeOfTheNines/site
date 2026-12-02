@@ -24,6 +24,18 @@
   // a fork, drawn as a stroke icon (no emoji)
   var FORK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 3c-1.7 1.2-2.5 3.6-2.5 6.5V13h2.5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+  // Michelin stars next to a restaurant's name: n small gold star icons (1 to 3), labelled for screen readers
+  var STAR = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/></svg>';
+  function michelin(n) {
+    n = Number(n) || 0;
+    if (n < 1) return null;
+    n = Math.min(n, 3);
+    var label = fr ? (n === 1 ? '1 étoile Michelin' : n + ' étoiles Michelin') : (n === 1 ? '1 Michelin star' : n + ' Michelin stars');
+    var span = el('span', { className: 'michelin', role: 'img', 'aria-label': label, title: label, 'data-no-i18n': true });
+    for (var i = 0; i < n; i++) span.insertAdjacentHTML('beforeend', STAR);
+    return span;
+  }
+
   function recosLabel(n, name) {
     if (fr) return n + (n === 1 ? ' reco de ' : ' recos de ') + name;
     return n + (n === 1 ? ' reco by ' : ' recos by ') + name;
@@ -109,7 +121,7 @@
       var href = 'recos.html?venue=' + encodeURIComponent(r.venue_id);
       return el('li', null, [
         el('a', { className: 'member-reco', href: href }, [
-          el('span', { className: 'member-reco-name', 'data-no-i18n': true, text: r.venue_name }),
+          el('span', { className: 'member-reco-name' }, [el('span', { 'data-no-i18n': true, text: r.venue_name }), michelin(r.michelin_stars)]),
           el('span', { className: 'member-reco-meta muted', 'data-no-i18n': true, text: [r.area, dateFormat.format(new Date(r.created_at))].filter(Boolean).join(' · ') }),
           el('span', { className: 'member-reco-body', 'data-no-i18n': true, text: r.body })
         ]),
@@ -173,6 +185,6 @@
     panel.setAttribute('aria-label', card.short_name);
   }
 
-  window.NinesMemberRecos = { countButton: countButton, fillCounts: fillCounts, open: open, close: close, me: null,
+  window.NinesMemberRecos = { michelin: michelin, countButton: countButton, fillCounts: fillCounts, open: open, close: close, me: null,
     start: function (access) { this.me = access && access.profile ? access.profile.id : null; } };
 })();

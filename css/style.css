@@ -1458,3 +1458,8 @@ body.has-member-sheet { overflow: hidden; }
 /* in the member panel the card sits on the sheet itself: no frame of its own (the × stays at the top right) */
 .member-sheet .member-card { background: none; border: 0; border-radius: 0; padding: 4px 0 0; box-shadow: none; }
 @media (max-width: 400px) { .member-sheet .member-card + .member-sheet-actions { text-align: center; } }   /* the card is centred up to 400px */
+
+/* Michelin stars next to a restaurant's name */
+.michelin { display: inline-flex; gap: 1px; margin-left: 6px; color: var(--brass); vertical-align: 0.05em; }
+.michelin svg { display: block; }
+.reco-place-name .michelin svg { width: 16px; height: 16px; }

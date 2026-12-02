@@ -27,7 +27,6 @@
     return (t.getFullYear() === new Date().getFullYear() ? dayMonth : dayMonthYear).format(t);
   }
 
-  function stars(n) { return n > 0 ? '★'.repeat(Math.min(n, 5)) : null; }
   function price(n) { return n > 0 ? (fr ? '€' : '£').repeat(Math.min(n, 4)) : null; }
 
   // One compact card. mine = the member's own activity ("You added ...").
@@ -41,9 +40,12 @@
     line.appendChild(el('span', { text: verb }));
     line.appendChild(document.createTextNode(' '));
     line.appendChild(el('strong', { 'data-no-i18n': true, text: ev.venue_name }));
+    // stars = the restaurant's Michelin stars (icons next to its name)
+    var mich = window.NinesMemberRecos && window.NinesMemberRecos.michelin(ev.stars);
+    if (mich) line.appendChild(mich);
 
     var meta = el('p', { className: 'activity-meta' });
-    [ev.area, stars(ev.stars), price(ev.price_level)].filter(Boolean).forEach(function (part) {
+    [ev.area, price(ev.price_level)].filter(Boolean).forEach(function (part) {
       meta.appendChild(el('span', { 'data-no-i18n': true, text: part }));
     });
     if (mine && ev.visibility && ev.visibility !== 'everyone') {
