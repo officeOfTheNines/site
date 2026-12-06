@@ -156,7 +156,8 @@
   function commentLine(c, withActions) {
     var body = String(c.body || '').trim();
     if (!/[.!?…]$/.test(body)) body += '.';
-    var li = el('li', { className: 'reco-line' });
+    var li = el('li', { className: 'reco-line', 'data-comment-id': c.comment_id });
+    li.recoComment = c;   // for the supports under it (js/reco-supports.js)
     var text = el('p', { className: 'reco-text' });
     if (c.author_id && window.NinesMemberRecos) {
       var who = el('button', { type: 'button', className: 'reco-author reco-author-link', 'data-no-i18n': true, text: c.author_label });
@@ -237,7 +238,7 @@
   // the open card again, with fresh content (e.g. new scores)
   function rerenderCard() {
     if (!selected) return;
-    if (cardSheet && window.NinesCardSheet.isPhone()) { cardSheet.show(selected.cardContent(), selected.getLatLng(), { nudge: false }); return; }
+    if (cardSheet && window.NinesCardSheet.isPhone()) { cardSheet.show(selected.cardContent(), selected.getLatLng(), { nudge: false, keepState: true }); return; }
     if (selected.isPopupOpen && selected.isPopupOpen()) { var popup = selected.getPopup(); popup.setContent(selected.cardContent()); popup.update(); }
   }
   function closeCards() {
@@ -323,6 +324,15 @@
     place.comments.forEach(function (c) { list.appendChild(commentLine(c, true)); });
     if (!place.comments.length) list.appendChild(el('li', { className: 'muted small', text: 'No recos you can see.' }));
     box.appendChild(list);
+    // "N supports" and "Support reco" under each reco (migration 022)
+    if (window.NinesRecoSupports && place.comments.length) {
+      window.NinesRecoSupports.attach(list, place, {
+        canSupport: function (c) { return canAdd && !c.is_mine && c.visibility !== 'me'; },
+        placeName: place.name,
+        onLayout: refitPopup,
+        onChanged: function (what) { supportChanged(what); }
+      });
+    }
     box.appendChild(clubDinnersSlot(place));   // filled when this restaurant hosted a dinner of one of my clubs
     if (window.NinesMemberRecos) window.NinesMemberRecos.fillCounts(box).then(refitPopup);   // authors' reco counts
     return box;
@@ -588,6 +598,14 @@
       return changed;
     }, function () {});
   }
+  // a support was added or deleted: new scores straight away, the pin and the open card follow
+  async function supportChanged(what) {
+    var scores = await loadScores();
+    places.forEach(function (p) { applyScore(p, scores[p.id]); if (markers[p.id]) setPinIcon(p); });
+    placePins();
+    rerenderCard();
+    showStatus(what === 'added' ? 'Your support is added. The score is updated.' : 'Your support is deleted.');
+  }
   // a new score club: new scores, new pins, and the open card shows them
   async function setScoreClub(value) {
     scoreClub = value || null;
@@ -598,13 +616,16 @@
     rerenderCard();
   }
 
+  function pinLabel(place) { return place.name + (typeof place.score === 'number' ? ' · ' + place.score : ''); }
   function placeIcon(place) {
     return window.NinesRecoPins ? window.NinesRecoPins.icon(place) : pinIcon();
   }
   function setPinIcon(place) {
     var marker = markers[place.id];
+    marker.options.title = marker.options.alt = pinLabel(place);   // the name and the new score
     marker.setIcon(placeIcon(place));
-    if (selected === marker) { var node = marker.getElement(); if (node) node.classList.add('is-selected'); }
+    var node = marker.getElement();   // Leaflet reuses the element: its title is set here
+    if (node) { node.title = marker.options.title; node.setAttribute('alt', marker.options.alt); if (selected === marker) node.classList.add('is-selected'); }
   }
 
   function draw() {
@@ -612,7 +633,7 @@
     Object.keys(markers).forEach(function (id) { markers[id].remove(); });
     markers = {};
     places.forEach(function (place) {
-      var label = place.name + (typeof place.score === 'number' ? ' · ' + place.score : '');
+      var label = pinLabel(place);
       var marker = L.marker([place.lat, place.lng], { icon: placeIcon(place), title: label, alt: label, keyboard: true });
       // keep the open card clear of the top bar
       bindCard(marker, function () { return popupContent(place); }, { maxWidth: 320, autoPanPaddingTopLeft: [16, 88], autoPanPaddingBottomRight: [16, 40] });

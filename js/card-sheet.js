@@ -3,6 +3,7 @@
 //
 //   var sheet = NinesCardSheet.create(map, { onClose: fn })   // map: the Leaflet map; onClose: when it closes
 //   NinesCardSheet.isPhone()                    // true up to 700px wide
+//   sheet.show(node, latlng, { keepState: true })  // new content for the open card: stays open / peeking, same scroll
 //   sheet.show(node, latlng, { nudge: false })  // put a card in the sheet and slide it up to "peek" (nudge: move
 //                                               // the map so the pin shows above it; default true)
 //   sheet.close()
@@ -78,6 +79,8 @@
     function show(node, latlng, showOptions) {
       body.replaceChildren(node);
       lastLatLng = latlng || null;
+      var top = panel.scrollTop;
+      if (showOptions && showOptions.keepState && state !== 'closed') { updatePeek(); panel.scrollTop = top; return; }   // fresh content, same place
       set('peek');
       updatePeek();
       if (!showOptions || showOptions.nudge !== false) showPinAboveSheet(lastLatLng);

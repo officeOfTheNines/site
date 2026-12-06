@@ -678,6 +678,42 @@
     section.hidden = false;
     var blurButton = document.getElementById('make-blurs');
     if (blurButton) blurButton.addEventListener('click', makeBlurs);
+    loadMapSettings();
+  }
+
+  // Super admins: the reco map settings (reco_settings, one row), saved by admin_set_reco_settings()
+  // (migration 022), which refuses anyone else. "Back to the spec values" fills in the original numbers.
+  var MAP_FIELDS = [['ms-spacing', 'pin_spacing_px', 'p_pin_spacing_px', 38, true], ['ms-floor', 'score_floor', 'p_score_floor', 25],
+    ['ms-cell', 'cell_px', 'p_cell_px', 150, true], ['ms-zoom', 'base_zoom', 'p_base_zoom', 12], ['ms-half', 'half_life_months', 'p_half_life_months', 3],
+    ['ms-support', 'support_weight', 'p_support_weight', 1], ['ms-dinner', 'dinner_weight', 'p_dinner_weight', 1]];
+  async function loadMapSettings() {
+    var form = document.getElementById('map-settings');
+    if (!form) return;
+    var status = document.getElementById('ms-status');
+    var r = await client.from('reco_settings').select('*').maybeSingle();
+    if (r.error || !r.data) { status.textContent = 'The map settings cannot be read yet (migration 021).'; return; }
+    MAP_FIELDS.forEach(function (f) { document.getElementById(f[0]).value = String(Number(r.data[f[1]])); });
+    form.hidden = false;
+    document.getElementById('ms-reset').addEventListener('click', function () {
+      MAP_FIELDS.forEach(function (f) { document.getElementById(f[0]).value = String(f[3]); });
+      status.textContent = 'Spec values filled in: press Save to keep them.';
+    });
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var args = {}, bad = null;
+      MAP_FIELDS.forEach(function (f) {
+        var input = document.getElementById(f[0]);
+        var v = Number(input.value);
+        if (input.value === '' || !isFinite(v) || v < Number(input.min) || v > Number(input.max) || (f[4] && v !== Math.round(v))) { bad = bad || input; return; }
+        args[f[2]] = v;
+      });
+      if (bad) { status.textContent = 'Please check: ' + document.querySelector('label[for="' + bad.id + '"]').textContent + '.'; bad.focus(); return; }
+      var save = document.getElementById('ms-save');
+      save.disabled = true;
+      var res = await client.rpc('admin_set_reco_settings', args);
+      save.disabled = false;
+      status.textContent = res.error ? 'Could not save the map settings. ' + N.friendlyError(res.error) : 'Map settings saved.';
+    });
   }
 
   // Super admins, once: a blurred copy (<id>/blur.jpg) for every photo saved before migration 019.
