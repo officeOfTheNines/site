@@ -1392,6 +1392,7 @@ $$;
 
 -- Everything the Recos map shows: the visible places and, for each, its visible comments, with the
 -- author shown as "First L." and the club's name. Never emails or phones.
+drop function if exists public.reco_feed();   -- its columns grew later (019, 020): replaced, so the file can run again
 create or replace function public.reco_feed()
 returns table (
   venue_id      uuid,
@@ -2392,6 +2393,7 @@ as $$
   );
 $$;
 
+drop function if exists public.activity_feed(text, integer, timestamptz, integer);   -- its columns grew later (019): replaced, so the file can run again
 create or replace function public.activity_feed(
   p_scope  text        default 'my_clubs',
   p_limit  integer     default 20,
@@ -2820,6 +2822,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- A member's recos, as the viewer may see them; the count is the same query counted
 -- ---------------------------------------------------------------------------
+drop function if exists public.member_recos(uuid);   -- replaced again below (020)
 create or replace function public.member_recos(p_profile uuid)
 returns table (
   comment_id  uuid,
@@ -3700,6 +3703,133 @@ grant execute on function public.restaurant_scores(integer)             to authe
 grant execute on function public.restaurant_counted_dinners(uuid, integer) to authenticated;
 revoke all on table public.restaurant_scores from public, anon, authenticated;
 grant select on table public.restaurant_scores to authenticated;
+
+
+-- Supports list, support photos, map settings for super admins (see migrations/022_reco_supports_photos_settings.sql)
+
+-- ---------------------------------------------------------------------------
+-- 1. Supporters: read through reco_supports_list() only
+-- ---------------------------------------------------------------------------
+revoke select on table public.reco_supports from authenticated;
+grant select (id, reco_id, visited_on, note, photo_path, tags, created_at) on table public.reco_supports to authenticated;
+-- the supporter is always the member who adds the support
+alter table public.reco_supports alter column profile_id set default public.current_profile_id();
+
+-- the supports on one restaurant's recos that the viewer may see, newest visit first
+create or replace function public.reco_supports_list(p_venue uuid)
+returns table (
+  id            uuid,
+  reco_id       uuid,
+  visited_on    date,
+  note          text,
+  photo_path    text,
+  tags          text[],
+  created_at    timestamptz,
+  author_label  text,          -- "Jean-Baptiste S."
+  author_id     uuid,          -- null unless the supporter is a visible member (or the viewer)
+  is_mine       boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select s.id, s.reco_id, s.visited_on, s.note, s.photo_path, s.tags, s.created_at,
+         public.reco_author_label(pr.display_name),
+         case when public.is_visible_member(s.profile_id) or s.profile_id = public.current_profile_id()
+              then s.profile_id end,
+         coalesce(s.profile_id = public.current_profile_id(), false)
+  from public.reco_supports s
+  join public.reco_comments c on c.id = s.reco_id
+  left join public.profiles pr on pr.id = s.profile_id
+  where public.has_any_access()
+    and c.venue_id = p_venue
+    and public.can_see_reco_comment(c.visibility, c.club_id, c.profile_id)
+  order by s.visited_on desc, s.created_at desc;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Support photos: private bucket, seen with the support
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('reco-photos', 'reco-photos', false, 2097152, array['image/jpeg'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.can_see_support_photo(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.reco_supports s
+                 where s.photo_path = p_name and public.can_see_reco(s.reco_id));
+$$;
+
+drop policy if exists "reco photos: seen with the support" on storage.objects;
+drop policy if exists "reco photos: members upload"        on storage.objects;
+drop policy if exists "reco photos: uploader deletes"      on storage.objects;
+
+create policy "reco photos: seen with the support" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'reco-photos'
+         and (owner_id = (select auth.uid())::text or public.can_see_support_photo(name)));
+
+create policy "reco photos: members upload" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'reco-photos'
+              and name ~ '^supports/[0-9a-f-]{36}\.jpg$'
+              and (select public.current_profile_id()) is not null);
+
+create policy "reco photos: uploader deletes" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'reco-photos' and owner_id = (select auth.uid())::text);
+
+-- ---------------------------------------------------------------------------
+-- 3. Map and score settings, changed by super admins
+-- ---------------------------------------------------------------------------
+-- Only the values given change (null = keep). Returns the settings after the change.
+create or replace function public.admin_set_reco_settings(
+  p_half_life_months numeric default null,
+  p_support_weight   numeric default null,
+  p_dinner_weight    numeric default null,
+  p_score_floor      numeric default null,
+  p_pin_spacing_px   integer default null,
+  p_cell_px          integer default null,
+  p_base_zoom        numeric default null
+)
+returns setof public.reco_settings
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_super_admin() then
+    raise exception 'Only super admins can change the map settings.' using errcode = '42501';
+  end if;
+  return query
+  update public.reco_settings set
+    half_life_months = coalesce(p_half_life_months, half_life_months),
+    support_weight   = coalesce(p_support_weight,   support_weight),
+    dinner_weight    = coalesce(p_dinner_weight,    dinner_weight),
+    score_floor      = coalesce(p_score_floor,      score_floor),
+    pin_spacing_px   = coalesce(p_pin_spacing_px,   pin_spacing_px),
+    cell_px          = coalesce(p_cell_px,          cell_px),
+    base_zoom        = coalesce(p_base_zoom,        base_zoom)
+  where id = 1
+  returning *;
+end;
+$$;
+
+revoke execute on function public.reco_supports_list(uuid)      from public, anon;
+revoke execute on function public.can_see_support_photo(text)   from public, anon;
+revoke execute on function public.admin_set_reco_settings(numeric, numeric, numeric, numeric, integer, integer, numeric) from public, anon;
+grant execute on function public.reco_supports_list(uuid)       to authenticated;
+grant execute on function public.can_see_support_photo(text)    to authenticated;
+grant execute on function public.admin_set_reco_settings(numeric, numeric, numeric, numeric, integer, integer, numeric) to authenticated;
 
 
 commit;
