@@ -1534,3 +1534,33 @@ body.has-member-sheet { overflow: hidden; }
 .reco-when-option input:checked + label { background: var(--brass); color: var(--on-brass); border-color: var(--brass); font-weight: 600; }
 .reco-when-option input:focus-visible + label { outline: 2px solid var(--brass); outline-offset: 2px; }
 .reco-support-dialog .actions + .hint { margin-top: 12px; color: var(--muted); }
+
+/* ---------- Map filters (js/reco-filters.js) ---------- */
+.recos-filter-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--touch); min-width: var(--touch); padding: 0 16px; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.recos-filter-button { flex: 0 0 auto; background: rgba(11, 34, 23, 0.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-color: rgba(243, 237, 224, 0.18); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+.recos-filter-button[hidden] { display: none; }
+.recos-filter-button:hover { border-color: var(--brass); }
+.recos-filter-button.is-active { background: var(--brass); color: var(--on-brass); border-color: var(--brass); font-weight: 600; }
+.recos-filter-button:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.filter-badge:empty { display: none; }
+.filter-badge { font-weight: 700; }
+@media (min-width: 760px) { .filter-badge { display: none; } }
+@media (max-width: 759px) { .recos-filter-button { padding: 0 12px; } .filter-words { display: none; } }
+.recos-filter-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.recos-filter-dialog .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recos-filter-dialog .sheet-head h2 { margin: 0; }
+.filter-group { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+.filter-group legend { font-weight: 500; margin-bottom: 8px; padding: 0; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-tags { max-height: 40vh; overflow: auto; }
+.filter-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.filter-chip label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--page); cursor: pointer; font-weight: 400; margin: 0; }
+.filter-chip input:checked + label { background: var(--brass); color: var(--on-brass); border-color: var(--brass); font-weight: 600; }
+.filter-chip input:focus-visible + label { outline: 2px solid var(--brass); outline-offset: 2px; }
+.chip-count { font-size: 0.8em; opacity: 0.75; }
+.link-button { background: none; border: 0; padding: 0; color: var(--brass); font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
+#recos-filter-empty { top: calc(136px + env(safe-area-inset-top)); bottom: auto; text-align: center; }

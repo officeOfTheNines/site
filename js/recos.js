@@ -49,6 +49,7 @@
   var searchList = document.getElementById('recos-search-results');
   var tipNode = document.getElementById('recos-tip');
   var scopeEmptyNode = document.getElementById('recos-scope-empty');
+  var filterEmptyNode = document.getElementById('recos-filter-empty');
 
   var addOpen = document.getElementById('add-open');
   var addPanel = document.getElementById('add-panel');
@@ -77,6 +78,8 @@
   var editBody = document.getElementById('edit-body');
   var editVisibility = document.getElementById('edit-visibility');
   var editError = document.getElementById('edit-error');
+  var editTags = document.getElementById('edit-tags');
+  var tagsInput = document.getElementById('reco-tags');
   var deleteDialog = document.getElementById('delete-reco-dialog');
 
   var map = null;
@@ -93,6 +96,7 @@
   var scope = 'my_clubs'; // shared with the home feed (js/scope.js)
   var scopeIds = null;    // "My clubs": the ids of the places in scope (from reco_scope_venue_ids)
   var forcedId = null;    // a place opened from a link stays on the map whatever the scope
+  var filters = null;     // Guide / tags / hide closed (js/reco-filters.js)
   var focusId = null;     // a place being opened: its pin stays while the map moves there
 
   // Events mode: the current club's dinners instead of the recos (club_dinner_map)
@@ -141,6 +145,17 @@
   }
 
   // Asks a <dialog> and resolves true when confirmed.
+  // "#date-night, wine" -> { tags: ['date-night', 'wine'] } or { error } (the database checks the same rule)
+  function readTags(text) {
+    var parse = window.NinesRecoSupports && window.NinesRecoSupports.parseTags;
+    if (!parse) return { tags: [] };
+    var r = parse(text);
+    if (r.bad.length) return { error: 'These tags do not work: ' + r.bad.join(' ') + '. Use lowercase words joined by hyphens.' };
+    if (r.tags.length > 12) return { error: 'Please use 12 tags at most.' };
+    return { tags: r.tags };
+  }
+  function tagsText(tags) { return (tags || []).map(function (t) { return '#' + t; }).join(' '); }
+
   function confirmDialog(dialog) {
     return new Promise(function (resolve) {
       function done() { dialog.removeEventListener('close', done); resolve(dialog.returnValue === 'confirm'); }
@@ -521,7 +536,8 @@
       }
       if (row.comment_id) place.comments.push(row);
     });
-    var scores = all[1], details = all[2], tags = all[3];
+    var scores = all[1], details = all[2];
+    applyTags(all[3]);
     places.forEach(function (p) {
       applyScore(p, scores[p.id]);
       var d = details[p.id] || {};
@@ -530,12 +546,6 @@
       p.green = !!d.green_star;
       p.closed = !!d.closed;
       p.closedOn = d.closed_on || null;
-      var seen = {};
-      p.comments.forEach(function (c) {
-        c.tags = tags[c.comment_id] || [];
-        c.tags.forEach(function (t) { if (!seen[t]) { seen[t] = true; p.tags.push(t); } });
-      });
-      p.tags.sort();
       p.dined = !!dinedVenues[p.id];
     });
     places.forEach(function (p) {
@@ -569,11 +579,26 @@
     if (!r.error) (r.data || []).forEach(function (row) { byId[row.id] = row; });
     return byId;
   }
+  // tags: each reco's own, and its supports' (a restaurant's tags are all of them, for the card and filters)
   async function loadTags() {
-    var r = await client.from('reco_comments').select('id, tags');
-    var byId = {};
-    if (!r.error) (r.data || []).forEach(function (row) { if (row.tags && row.tags.length) byId[row.id] = row.tags; });
-    return byId;
+    var r = await Promise.all([client.from('reco_comments').select('id, tags'), client.from('reco_supports').select('reco_id, tags')]);
+    var out = { recos: {}, supports: {} };
+    if (!r[0].error) (r[0].data || []).forEach(function (row) { if (row.tags && row.tags.length) out.recos[row.id] = row.tags; });
+    if (!r[1].error) (r[1].data || []).forEach(function (row) {
+      if (row.tags && row.tags.length) out.supports[row.reco_id] = (out.supports[row.reco_id] || []).concat(row.tags);
+    });
+    return out;
+  }
+  function applyTags(t) {
+    places.forEach(function (p) {
+      var seen = {};
+      p.tags = [];
+      p.comments.forEach(function (c) {
+        c.tags = t.recos[c.comment_id] || [];
+        c.tags.concat(t.supports[c.comment_id] || []).forEach(function (x) { if (!seen[x]) { seen[x] = true; p.tags.push(x); } });
+      });
+      p.tags.sort();
+    });
   }
   var settingsLoaded = false;
   async function loadPinSettings() {
@@ -600,7 +625,9 @@
   }
   // a support was added or deleted: new scores straight away, the pin and the open card follow
   async function supportChanged(what) {
-    var scores = await loadScores();
+    var got = await Promise.all([loadScores(), loadTags()]);
+    var scores = got[0];
+    applyTags(got[1]);
     places.forEach(function (p) { applyScore(p, scores[p.id]); if (markers[p.id]) setPinIcon(p); });
     placePins();
     rerenderCard();
@@ -645,8 +672,7 @@
   // ---- Search (top bar) ----
   // Only the recos this member may see are ever loaded (reco_feed applies the Everyone / My club /
   // Only me rules), so the search cannot find anything else. Matching ignores case and accents.
-  // Each word must match. A word starting with # will match a tag once recos have tags
-  // (place.tags, not stored yet); today such a word matches nothing.
+  // Each word must match. A word starting with # matches a tag of the restaurant (its recos' and supports').
   function matches(place, query) {
     var words = fold(query).split(/\s+/).filter(Boolean);
     var name = fold(place.name);
@@ -656,10 +682,12 @@
     });
   }
 
+  function passes(p) { return !filters || p.id === forcedId || filters.test(p); }
+
   function shownPlaces() {
     if (mode === 'events') return shownVenues();
     var q = searchInput.value.trim();
-    return places.filter(function (p) { return inScope(p) && (!q || matches(p, q)); });
+    return places.filter(function (p) { return inScope(p) && passes(p) && (!q || matches(p, q)); });
   }
 
   // Pins: only the matching recos while a search is typed.
@@ -670,8 +698,10 @@
     placePins(shown);
     searchClear.hidden = !searchInput.value;
     emptyNode.hidden = places.length > 0;
-    scopeEmptyNode.hidden = !(places.length > 0 && !q && shown.length === 0);
-    countNode.textContent = q
+    var filtering = !!(filters && filters.active());
+    scopeEmptyNode.hidden = !(places.length > 0 && !q && !filtering && shown.length === 0);
+    if (filterEmptyNode) filterEmptyNode.hidden = !(places.length > 0 && filtering && shown.length === 0);
+    countNode.textContent = q || filtering
       ? (shown.length === 1 ? '1 restaurant matches' : shown.length + ' restaurants match')
       : (places.length === 1 ? '1 restaurant' : places.length + ' restaurants');
   }
@@ -795,7 +825,7 @@
     if (!map.hasLayer(marker)) {
       var q = searchInput.value.trim();
       if (q && !matches(place, q)) searchInput.value = '';
-      if (!inScope(place)) forcedId = id; // outside "My clubs": show it anyway
+      if (!inScope(place) || (filters && !filters.test(place))) forcedId = id; // outside "My clubs" or the filters: show it anyway
       applyFilter();
     }
     if (fromLink) { focusMarker(marker); return; }
@@ -819,12 +849,19 @@
   async function editComment(c) {
     editBody.value = c.body;
     editVisibility.value = c.visibility;
+    if (editTags) editTags.value = tagsText(c.tags);
     editError.textContent = '';
     closeCards();
     if (!(await confirmDialog(editDialog))) return;
     var body = editBody.value.trim();
     if (!body || body.length > 300) { showError('Please write a reco of 1 to 300 characters.'); return; }
-    var result = await client.from('reco_comments').update({ body: body, visibility: editVisibility.value })
+    var changes = { body: body, visibility: editVisibility.value };
+    if (editTags) {
+      var t = readTags(editTags.value);
+      if (t.error) { showError(t.error); return; }
+      changes.tags = t.tags;
+    }
+    var result = await client.from('reco_comments').update(changes)
       .eq('id', c.comment_id).select('id');
     if (result.error || !result.data || result.data.length !== 1) {
       showError('Could not save your reco. ' + (result.error ? dbMessage(result.error) : 'Please reload and try again.'));
@@ -871,6 +908,7 @@
     nameInput.value = '';
     addressInput.value = '';
     bodyInput.value = '';
+    if (tagsInput) tagsInput.value = '';
     visibilityInput.value = '0';
     updateVisibilityText();
     updateCount();
@@ -1143,6 +1181,8 @@
     var body = bodyInput.value.trim();
     if (!name) { showError('Please enter the restaurant\'s name.'); nameInput.focus(); return; }
     if (!body || body.length > 300) { showError('Please write a reco of 1 to 300 characters.'); bodyInput.focus(); return; }
+    var newTags = readTags(tagsInput ? tagsInput.value : '');
+    if (newTags.error) { showError(newTags.error); tagsInput.focus(); return; }
     var clubId = Number(postAs.value) || homeClub.id;
     // a place suggested from the map keeps its OpenStreetMap id only if its name was kept
     var externalId = chosen.suggestedName && name !== chosen.suggestedName ? null : chosen.external_id;
@@ -1172,12 +1212,17 @@
       });
       if (result.error) throw result.error;
       var added = result.data && result.data[0];
+      var tagsFailed = false;
+      if (newTags.tags.length && added && added.comment_id) {   // the tags go on the new reco straight after
+        var tagged = await client.from('reco_comments').update({ tags: newTags.tags }).eq('id', added.comment_id).select('id');
+        tagsFailed = !!(tagged.error || !tagged.data || tagged.data.length !== 1);
+      }
       addPanel.hidden = true;
       addOpen.hidden = mode === 'events' || !canAdd;   // the + is back once the form is closed
       removePressMarker();
       submitButton.textContent = 'Add my reco';
       await refresh(added && added.venue_id);
-      showStatus('Your reco is added.');
+      showStatus(tagsFailed ? 'Your reco is added, but its tags could not be saved. Edit it to try again.' : 'Your reco is added.');
     } catch (error) {
       showError('Could not add your reco. ' + dbMessage(error));
     } finally {
@@ -1279,6 +1324,7 @@
     searchClear.hidden = !searchInput.value;
     emptyNode.hidden = true;
     scopeEmptyNode.hidden = true;
+    if (filterEmptyNode) filterEmptyNode.hidden = true;
     eventsEmpty.hidden = dinnerVenues.length > 0;
     var q = searchInput.value.trim();
     countNode.textContent = q
@@ -1505,6 +1551,8 @@
     });
     addOpen.hidden = ev || !canAdd;
     document.getElementById('recos-scope').hidden = ev;   // My clubs / All clubs: Recos only
+    var filterButton = document.querySelector('.recos-filter-button');
+    if (filterButton) filterButton.hidden = ev;   // the filters: Recos only
     scoresNode.hidden = !ev;
     searchInput.placeholder = ev ? 'Search dinners' : 'Search recos';
     closeCards();
@@ -1575,6 +1623,20 @@
         applyFilter();
         if (searchInput.value.trim()) showResults();
       });
+    }
+    if (window.NinesRecoFilters) {
+      filters = window.NinesRecoFilters.create(document.querySelector('.recos-bar'), {
+        places: function () { return places.filter(inScope); },
+        onChange: function () {
+          forcedId = null;
+          var open = selected && places.find(function (p) { return markers[p.id] === selected; });
+          if (open && !filters.test(open)) closeCards();   // its restaurant is filtered out
+          applyFilter();
+          if (searchInput.value.trim()) showResults();
+        }
+      });
+      var clearFilters = document.getElementById('recos-filter-clear');
+      if (clearFilters) clearFilters.addEventListener('click', function () { filters.clear(); });
     }
     var params = new URLSearchParams(window.location.search);
     var linkedClub = /^[0-9]+$/.test(params.get('club') || '') ? Number(params.get('club')) : null;
