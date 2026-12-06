@@ -716,9 +716,23 @@
   // first, never two closer than the spacing, a score floor that halves with each zoom level, the best of
   // each screen cell always eligible. The selected pin and a place opened from a link always stay. While
   // a search is typed, every match shows. Pins not picked are removed from the map.
+  // PIN_PICK off (for now: re-picking on every move made the map lag): every shown restaurant keeps its
+  // pin, added once, and moving the map does no work. Turn it back on to use the selection below.
+  var PIN_PICK = false;
   function placePins(shown) {
     if (!map || mode === 'events') return;
     shown = shown || shownPlaces();
+    if (!PIN_PICK) {
+      var all = {};
+      shown.forEach(function (p) { all[p.id] = true; });
+      places.forEach(function (p) {
+        var mk = markers[p.id];
+        if (!mk) return;
+        if (all[p.id] && !map.hasLayer(mk)) mk.addTo(map);
+        if (!all[p.id] && map.hasLayer(mk)) mk.remove();
+      });
+      return;
+    }
     var size = map.getSize();
     var PAD = 24;
     var items = [];
@@ -1657,7 +1671,7 @@
     cardSheet = window.NinesCardSheet ? window.NinesCardSheet.create(map, { onClose: clearSelection }) : null;   // phone cards
     map.on('popupclose', function (e) { if (selected && e.popup === selected.getPopup()) clearSelection(); });
     map.on('zoomend', showBadgesForZoom);   // season badges only from BADGE_ZOOM
-    map.on('moveend resize', function () { placePins(); });   // which reco pins show, after each move or zoom
+    map.on('moveend resize', function () { if (PIN_PICK) placePins(); });   // which reco pins show, after each move or zoom (when on)
     showBadgesForZoom();
     L.control.zoom({ position: 'topright' }).addTo(map);
     // "find me": asks for the position only when tapped; never stored or sent (js/map-tools.js)
