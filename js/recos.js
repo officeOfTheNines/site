@@ -93,6 +93,7 @@
   var scope = 'my_clubs'; // shared with the home feed (js/scope.js)
   var scopeIds = null;    // "My clubs": the ids of the places in scope (from reco_scope_venue_ids)
   var forcedId = null;    // a place opened from a link stays on the map whatever the scope
+  var focusId = null;     // a place being opened: its pin stays while the map moves there
 
   // Events mode: the current club's dinners instead of the recos (club_dinner_map)
   var MODE_KEY = 'nines.recos.mode';
@@ -101,6 +102,22 @@
   var dinnerMarkers = {};        // venue id -> marker
   var dinnerClubId = null;       // whose dinners are loaded
   var scoreMode = 'overall';     // overall | food | wine | atmosphere
+
+  // Reco scores and pins (migration 021, js/reco-pins.js). Scores are computed by the database on each
+  // load (restaurant_scores: recos, supports and dinners recommended afterwards, fading with time);
+  // reco_settings holds the pin rules (floor, spacing, cells, base zoom). scoreClub: count only one club's
+  // recos and dinners (e.g. a Nines member in Paris picks Dîner des Ronds); null = every club.
+  var SCORE_CLUB_KEY = 'nines.recos.scoreClub';
+  var pinSettings = { score_floor: 25, pin_spacing_px: 38, cell_px: 150, base_zoom: 12 };
+  var scoreClub = readScoreClub();
+  var clubNames = {};            // club id -> name (from clubs, for the score filter)
+  var dinedVenues = {};          // venue id -> true when the current club has dined there (gold pins)
+  function readScoreClub() {
+    try { var v = window.localStorage.getItem(SCORE_CLUB_KEY); return /^[0-9]+$/.test(v || '') ? Number(v) : null; } catch (e) { return null; }
+  }
+  function saveScoreClub(v) {
+    try { if (v) window.localStorage.setItem(SCORE_CLUB_KEY, String(v)); else window.localStorage.removeItem(SCORE_CLUB_KEY); } catch (e) { /* not kept */ }
+  }
 
   var statusTimer = null;
   function showError(text) { clearTimeout(statusTimer); statusBox.textContent = ''; errorBox.textContent = text || ''; }
@@ -196,6 +213,7 @@
     map.getContainer().classList.add('has-selection');
   }
   function clearSelection() {
+    focusId = null;
     if (map) map.getContainer().classList.remove('has-selection');
     if (!selected) return;
     var node = selected.getElement();
@@ -216,6 +234,12 @@
     }
     select(marker);
   }
+  // the open card again, with fresh content (e.g. new scores)
+  function rerenderCard() {
+    if (!selected) return;
+    if (cardSheet && window.NinesCardSheet.isPhone()) { cardSheet.show(selected.cardContent(), selected.getLatLng(), { nudge: false }); return; }
+    if (selected.isPopupOpen && selected.isPopupOpen()) { var popup = selected.getPopup(); popup.setContent(selected.cardContent()); popup.update(); }
+  }
   function closeCards() {
     map.closePopup();
     if (cardSheet) cardSheet.close();
@@ -228,9 +252,10 @@
   }
   async function loadHomes() {
     try {
-      var result = await client.from('clubs').select('id, map_center_lat, map_center_lng, map_default_zoom');
+      var result = await client.from('clubs').select('id, name, map_center_lat, map_center_lng, map_default_zoom');
       if (result.error) return;   // e.g. migration 015 not run yet: the defaults above
       (result.data || []).forEach(function (c) {
+        if (c.name) clubNames[c.id] = c.name;
         if (typeof c.map_center_lat !== 'number' || typeof c.map_center_lng !== 'number') return;
         HOMES[c.id] = { lat: c.map_center_lat, lng: c.map_center_lng,
                         zoom: typeof c.map_default_zoom === 'number' ? c.map_default_zoom : 12 };
@@ -283,6 +308,7 @@
     ]);
     var addressNode = place.address ? el('p', { className: 'muted small', 'data-no-i18n': true, text: place.address }) : null;
     if (addressNode) box.appendChild(addressNode);
+    box.appendChild(scoreBlock(place));
     // Directions (Google Maps, by transport, from where the member is; js/map-tools.js). The phone sheet
     // peeks down to here (.peek-end).
     if (window.NinesMapTools) {
@@ -293,12 +319,94 @@
       addressNode.classList.add('peek-end');
     }
     var list = el('ul', { className: 'reco-lines' });
+    if (place.dinnerCount) countedDinners(place, list);   // "The Nines dined here in May 2022"
     place.comments.forEach(function (c) { list.appendChild(commentLine(c, true)); });
     if (!place.comments.length) list.appendChild(el('li', { className: 'muted small', text: 'No recos you can see.' }));
     box.appendChild(list);
     box.appendChild(clubDinnersSlot(place));   // filled when this restaurant hosted a dinner of one of my clubs
     if (window.NinesMemberRecos) window.NinesMemberRecos.fillCounts(box).then(refitPopup);   // authors' reco counts
     return box;
+  }
+
+  // ---- The score on the card ----
+  // The exact score out of 100, recos and supports counted, the Michelin distinction, Green Star, closed,
+  // the restaurant's tags (from its recos), the raw total as a small detail, and which club's recos count.
+  var FR = N.lang === 'fr';
+  var DISTINCTION = {
+    plate: FR ? 'Assiette Michelin' : 'Michelin plate',
+    bib: 'Bib Gourmand',
+    '1_star': FR ? '1 étoile Michelin' : '1 Michelin star',
+    '2_stars': FR ? '2 étoiles Michelin' : '2 Michelin stars',
+    '3_stars': FR ? '3 étoiles Michelin' : '3 Michelin stars'
+  };
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function scoreBlock(place) {
+    var box = el('div', { className: 'reco-score', 'data-no-i18n': true });
+    var hasScore = typeof place.score === 'number';
+    var counts = [];
+    if (hasScore) {
+      counts.push(plural(place.recoCount, 'reco', 'recos'));
+      counts.push(plural(place.supportCount, 'support', 'supports'));
+      if (place.dinnerCount) counts.push(FR ? plural(place.dinnerCount, 'dîner', 'dîners') : plural(place.dinnerCount, 'dinner', 'dinners'));
+    }
+    box.appendChild(el('div', { className: 'reco-score-head' }, [
+      el('span', { className: 'reco-score-value' + (hasScore ? '' : ' is-empty'),
+                   'aria-label': hasScore ? (FR ? 'Note ' + place.score + ' sur 100' : 'Score ' + place.score + ' out of 100') : (FR ? 'Pas encore de note' : 'No score yet') }, [
+        el('span', { className: 'reco-score-num', text: hasScore ? String(place.score) : '–' }), el('span', { className: 'reco-score-max', text: '/100' })
+      ]),
+      el('span', { className: 'reco-score-counts muted small', text: hasScore ? counts.join(' · ') : (FR ? 'Pas encore de note' : 'No score yet') })
+    ]));
+    var facts = [];
+    if (DISTINCTION[place.distinction]) facts.push(el('span', { className: 'reco-fact reco-fact-' + place.distinction.replace('_', '-'), text: DISTINCTION[place.distinction] }));
+    if (place.green) facts.push(el('span', { className: 'reco-fact reco-fact-green', text: FR ? 'Étoile verte' : 'Green Star' }));
+    if (place.closed) {
+      var when = place.closedOn ? ' ' + (FR ? 'depuis ' : 'since ') + monthYear(place.closedOn) : '';
+      facts.push(el('span', { className: 'reco-fact reco-fact-closed', text: (FR ? 'Fermé' : 'Closed') + when }));
+    }
+    if (facts.length) box.appendChild(el('p', { className: 'reco-facts' }, facts));
+    if (place.tags && place.tags.length) {
+      box.appendChild(el('p', { className: 'reco-tags' }, place.tags.map(function (t) { return el('span', { className: 'reco-tag', text: '#' + t }); })));
+    }
+    var foot = el('p', { className: 'reco-score-foot muted small' });
+    if (hasScore) foot.appendChild(el('span', { className: 'reco-score-raw', title: FR ? 'Total avant mise à l’échelle' : 'Total before scaling', text: 'raw ' + place.raw.toFixed(2) }));
+    foot.appendChild(scoreClubPicker());
+    box.appendChild(foot);
+    return box;
+  }
+  // "Scores from: All clubs ▾": count only one club's recos and dinners (remembered on this device)
+  function scoreClubPicker() {
+    var ids = Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; });
+    var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Notes : ' : 'Scores from: ' })]);
+    if (ids.length < 2) return el('span');
+    var select = el('select', { 'aria-label': FR ? 'Compter les recos de' : 'Count the recos of' });
+    select.appendChild(el('option', { value: '', text: FR ? 'tous les clubs' : 'all clubs' }));
+    ids.forEach(function (id) {
+      var o = el('option', { value: String(id), text: clubNames[id] });
+      if (id === scoreClub) o.selected = true;
+      select.appendChild(o);
+    });
+    select.addEventListener('change', function () {
+      select.disabled = true;
+      setScoreClub(select.value ? Number(select.value) : null).catch(function (error) { showError(N.friendlyError(error)); });
+    });
+    label.appendChild(select);
+    return label;
+  }
+  function monthYear(dateText) {
+    var d = new Date(String(dateText).slice(0, 10) + 'T12:00:00');
+    return new Intl.DateTimeFormat(FR ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric' }).format(d);
+  }
+  // dinners that count in the score (a member recommended the place after the dinner): first in the list
+  function countedDinners(place, list) {
+    client.rpc('restaurant_counted_dinners', { p_venue: place.id, p_club: scoreClub }).then(function (r) {
+      if (r.error || !r.data || !r.data.length) return;
+      var first = list.firstChild;
+      r.data.forEach(function (d) {
+        var text = FR ? d.club_name + ' a dîné ici en ' + monthYear(d.event_date) : d.club_name + ' dined here in ' + monthYear(d.event_date);
+        list.insertBefore(el('li', { className: 'reco-line reco-dined', 'data-no-i18n': true }, [el('p', { className: 'reco-text', text: text })]), first);
+      });
+      refitPopup();
+    }, function () {});
   }
 
   // ---- Club dinners held at a reco's restaurant ----
@@ -384,7 +492,8 @@
   function inScope(p) { return scope !== 'my_clubs' || !scopeIds || scopeIds[p.id] || p.id === forcedId; }
 
   async function load() {
-    var result = await client.rpc('reco_feed');
+    var all = await Promise.all([client.rpc('reco_feed'), loadScores(), loadVenueDetails(), loadTags(), loadPinSettings()]);
+    var result = all[0];
     if (result.error) throw result.error;
     try {
       await loadScope();
@@ -397,10 +506,27 @@
       var place = byId[row.venue_id];
       if (!place) {
         place = byId[row.venue_id] = { id: row.venue_id, name: row.venue_name, address: row.address, lat: row.lat, lng: row.lng, comments: [],
-                                       michelin: row.michelin_stars };
+                                       michelin: row.michelin_stars, tags: [] };
         places.push(place);
       }
       if (row.comment_id) place.comments.push(row);
+    });
+    var scores = all[1], details = all[2], tags = all[3];
+    places.forEach(function (p) {
+      applyScore(p, scores[p.id]);
+      var d = details[p.id] || {};
+      p.distinction = d.michelin_distinction || (p.michelin ? ['', '1_star', '2_stars', '3_stars'][p.michelin] : 'none');
+      p.michelin = { '1_star': 1, '2_stars': 2, '3_stars': 3 }[p.distinction] || null;   // the stars next to the name
+      p.green = !!d.green_star;
+      p.closed = !!d.closed;
+      p.closedOn = d.closed_on || null;
+      var seen = {};
+      p.comments.forEach(function (c) {
+        c.tags = tags[c.comment_id] || [];
+        c.tags.forEach(function (t) { if (!seen[t]) { seen[t] = true; p.tags.push(t); } });
+      });
+      p.tags.sort();
+      p.dined = !!dinedVenues[p.id];
     });
     places.forEach(function (p) {
       p.comments.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
@@ -413,12 +539,81 @@
     return L.divIcon({ className: 'reco-pin', html: '<span></span>', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -10] });
   }
 
+  // ---- Scores, restaurant details, tags (each one optional: the map still works without it) ----
+  async function loadScores() {
+    var r = await client.rpc('restaurant_scores', { p_club: scoreClub });
+    var byId = {};
+    if (!r.error) (r.data || []).forEach(function (row) { byId[row.venue_id] = row; });
+    return byId;
+  }
+  function applyScore(p, row) {
+    p.score = row ? Number(row.score) : null;
+    p.raw = row ? Number(row.raw) : null;
+    p.recoCount = row ? row.reco_count : 0;
+    p.supportCount = row ? row.support_count : 0;
+    p.dinnerCount = row ? row.dinner_count : 0;
+  }
+  async function loadVenueDetails() {
+    var r = await client.from('venues').select('id, michelin_distinction, green_star, closed, closed_on');
+    var byId = {};
+    if (!r.error) (r.data || []).forEach(function (row) { byId[row.id] = row; });
+    return byId;
+  }
+  async function loadTags() {
+    var r = await client.from('reco_comments').select('id, tags');
+    var byId = {};
+    if (!r.error) (r.data || []).forEach(function (row) { if (row.tags && row.tags.length) byId[row.id] = row.tags; });
+    return byId;
+  }
+  var settingsLoaded = false;
+  async function loadPinSettings() {
+    if (settingsLoaded) return;
+    var r = await client.from('reco_settings').select('score_floor, pin_spacing_px, cell_px, base_zoom').maybeSingle();
+    if (!r.error && r.data) { pinSettings = r.data; settingsLoaded = true; }
+  }
+  // the current club's past dinners (gold pins); places already drawn get their new colour
+  function loadDined() {
+    if (!memberClubs.length) return Promise.resolve();
+    return venueDinners().then(function (byVenue) {
+      var club = currentClubId();
+      dinedVenues = {};
+      Object.keys(byVenue).forEach(function (id) {
+        if (byVenue[id].some(function (x) { return x.club.club_id === club; })) dinedVenues[id] = true;
+      });
+      var changed = false;
+      places.forEach(function (p) {
+        var d = !!dinedVenues[p.id];
+        if (p.dined !== d) { p.dined = d; changed = true; if (markers[p.id]) setPinIcon(p); }
+      });
+      return changed;
+    }, function () {});
+  }
+  // a new score club: new scores, new pins, and the open card shows them
+  async function setScoreClub(value) {
+    scoreClub = value || null;
+    saveScoreClub(scoreClub);
+    var scores = await loadScores();
+    places.forEach(function (p) { applyScore(p, scores[p.id]); if (markers[p.id]) setPinIcon(p); });
+    placePins();
+    rerenderCard();
+  }
+
+  function placeIcon(place) {
+    return window.NinesRecoPins ? window.NinesRecoPins.icon(place) : pinIcon();
+  }
+  function setPinIcon(place) {
+    var marker = markers[place.id];
+    marker.setIcon(placeIcon(place));
+    if (selected === marker) { var node = marker.getElement(); if (node) node.classList.add('is-selected'); }
+  }
+
   function draw() {
     clearSelection();
     Object.keys(markers).forEach(function (id) { markers[id].remove(); });
     markers = {};
     places.forEach(function (place) {
-      var marker = L.marker([place.lat, place.lng], { icon: pinIcon(), title: place.name, alt: place.name, keyboard: true });
+      var label = place.name + (typeof place.score === 'number' ? ' · ' + place.score : '');
+      var marker = L.marker([place.lat, place.lng], { icon: placeIcon(place), title: label, alt: label, keyboard: true });
       // keep the open card clear of the top bar
       bindCard(marker, function () { return popupContent(place); }, { maxWidth: 320, autoPanPaddingTopLeft: [16, 88], autoPanPaddingBottomRight: [16, 40] });
       markers[place.id] = marker;
@@ -451,17 +646,45 @@
     if (mode === 'events') { applyEventsFilter(); return; }
     var q = searchInput.value.trim();
     var shown = shownPlaces();
-    places.forEach(function (p) {
-      var on = shown.indexOf(p) !== -1;
-      if (on && !map.hasLayer(markers[p.id])) markers[p.id].addTo(map);
-      if (!on && map.hasLayer(markers[p.id])) markers[p.id].remove();
-    });
+    placePins(shown);
     searchClear.hidden = !searchInput.value;
     emptyNode.hidden = places.length > 0;
     scopeEmptyNode.hidden = !(places.length > 0 && !q && shown.length === 0);
     countNode.textContent = q
       ? (shown.length === 1 ? '1 restaurant matches' : shown.length + ' restaurants match')
       : (places.length === 1 ? '1 restaurant' : places.length + ' restaurants');
+  }
+
+  // Which of the shown places get a pin right now (js/reco-pins.js pick): only those in view, best scores
+  // first, never two closer than the spacing, a score floor that halves with each zoom level, the best of
+  // each screen cell always eligible. The selected pin and a place opened from a link always stay. While
+  // a search is typed, every match shows. Pins not picked are removed from the map.
+  function placePins(shown) {
+    if (!map || mode === 'events') return;
+    shown = shown || shownPlaces();
+    var size = map.getSize();
+    var PAD = 24;
+    var items = [];
+    var keep = [];
+    var searching = !!searchInput.value.trim();   // every match, in view or not (Enter flies to it)
+    shown.forEach(function (p) {
+      var pt = map.latLngToContainerPoint([p.lat, p.lng]);
+      var isKept = (selected && markers[p.id] === selected) || p.id === forcedId || p.id === focusId;
+      if (isKept) keep.push(p.id);
+      if (!isKept && !searching && (pt.x < -PAD || pt.y < -PAD || pt.x > size.x + PAD || pt.y > size.y + PAD)) return;
+      items.push({ id: p.id, x: pt.x, y: pt.y, score: p.score });
+    });
+    var on = {};
+    var ids = window.NinesRecoPins
+      ? window.NinesRecoPins.pick(items, { zoom: map.getZoom(), settings: pinSettings, keep: keep, all: searching })
+      : items.map(function (it) { return it.id; });
+    ids.forEach(function (id) { on[id] = true; });
+    places.forEach(function (p) {
+      var m = markers[p.id];
+      if (!m) return;
+      if (on[p.id] && !map.hasLayer(m)) m.addTo(map);
+      if (!on[p.id] && map.hasLayer(m)) m.remove();
+    });
   }
 
   var activeOption = -1;
@@ -546,10 +769,12 @@
     if (mode === 'events') { openVenue(id); return; }
     var marker = markers[id];
     if (!marker) return;
+    var place = places.find(function (p) { return p.id === id; });
+    focusId = id;   // its pin stays while the map moves to it, whatever its score (then: the selected pin)
     if (!map.hasLayer(marker)) {
-      searchInput.value = '';
-      var place = places.find(function (p) { return p.id === id; });
-      if (place && !inScope(place)) forcedId = id; // outside "My clubs": show it anyway
+      var q = searchInput.value.trim();
+      if (q && !matches(place, q)) searchInput.value = '';
+      if (!inScope(place)) forcedId = id; // outside "My clubs": show it anyway
       applyFilter();
     }
     if (fromLink) { focusMarker(marker); return; }
@@ -561,6 +786,7 @@
   async function refresh(openId, fromLink) {
     try {
       await load();
+      loadDined();   // gold pins where the current club has dined (when its dinners arrive)
       if (openId) openPlace(openId, fromLink);
     } catch (error) {
       showError('Could not load the recos. ' + N.friendlyError(error));
@@ -1342,6 +1568,7 @@
     cardSheet = window.NinesCardSheet ? window.NinesCardSheet.create(map, { onClose: clearSelection }) : null;   // phone cards
     map.on('popupclose', function (e) { if (selected && e.popup === selected.getPopup()) clearSelection(); });
     map.on('zoomend', showBadgesForZoom);   // season badges only from BADGE_ZOOM
+    map.on('moveend resize', function () { placePins(); });   // which reco pins show, after each move or zoom
     showBadgesForZoom();
     L.control.zoom({ position: 'topright' }).addTo(map);
     // "find me": asks for the position only when tapped; never stored or sent (js/map-tools.js)
@@ -1378,6 +1605,7 @@
       window.NinesClubSwitch.onChange(async function () {
         closeCards();
         goHome(false);   // the new club's home (not while the member is moving the map or used "find me")
+        loadDined();     // gold pins follow the current club
         if (mode !== 'events') { dinnerClubId = null; return; }
         try { await loadDinners(); } catch (error) { showError('Could not load the dinners. ' + N.friendlyError(error)); }
       });
