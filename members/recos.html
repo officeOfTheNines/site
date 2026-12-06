@@ -78,6 +78,7 @@
       </div>
       <p id="recos-count" class="visually-hidden" role="status" aria-live="polite"></p>
       <p id="recos-scope-empty" class="recos-float" hidden>No recos from your clubs yet. Choose All clubs to see more.</p>
+      <p id="recos-filter-empty" class="recos-float" hidden>No restaurants match these filters. <button type="button" class="link-button" id="recos-filter-clear">Clear the filters</button></p>
       <p id="recos-empty" class="recos-float" hidden>No recos yet. Press + or long-press the map to add the first one.</p>
 
       <div id="recos-tip" class="recos-float recos-tip" role="note" hidden>
@@ -127,6 +128,12 @@
             <p id="reco-visibility-value" class="hint"></p>
           </div>
 
+          <div class="field">
+            <label for="reco-tags">#Tags <span class="muted">(optional)</span></label>
+            <input id="reco-tags" type="text" autocomplete="off" spellcheck="false" placeholder="#date-night" aria-describedby="reco-tags-hint">
+            <p id="reco-tags-hint" class="hint">Lowercase words joined by hyphens, e.g. #date-night. 12 at most.</p>
+          </div>
+
           <div class="field" id="post-as-row" hidden>
             <label for="post-as">Post as</label>
             <select id="post-as"></select>
@@ -161,6 +168,11 @@
             <option value="club">My club</option>
             <option value="me">Only me</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="edit-tags">#Tags <span class="muted">(optional)</span></label>
+          <input id="edit-tags" type="text" autocomplete="off" spellcheck="false" placeholder="#date-night" aria-describedby="edit-tags-hint">
+          <p id="edit-tags-hint" class="hint">Lowercase words joined by hyphens, e.g. #date-night. 12 at most.</p>
         </div>
         <p id="edit-error" class="message error" role="alert"></p>
         <div class="actions">
@@ -200,6 +212,7 @@
   <script src="../js/member-recos.js"></script>
   <script src="../js/reco-pins.js"></script>
   <script src="../js/reco-supports.js"></script>
+  <script src="../js/reco-filters.js"></script>
   <script src="../js/recos.js"></script>
 </body>
 </html>
