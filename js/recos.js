@@ -375,15 +375,15 @@
       counts.push(plural(place.supportCount, 'support', 'supports'));
       if (place.dinnerCount) counts.push(FR ? plural(place.dinnerCount, 'dîner', 'dîners') : plural(place.dinnerCount, 'dinner', 'dinners'));
     }
-    var HOT = FR ? 'Cote' : 'Hot score';
+    var HOT = FR ? 'Cote' : 'Hot Score';
     var HOT_HELP = FR ? 'Plus elle est haute, plus le lieu a la cote : recos et soutiens récents, dîners du club. Ce n’est pas un pourcentage.'
                       : 'The higher, the hotter: recent recos, supports and club dinners. Not a percentage.';
     box.appendChild(el('div', { className: 'reco-score-head' }, [
       el('span', { className: 'reco-score-value' + (hasScore ? '' : ' is-empty'), title: HOT_HELP,
-                   'aria-label': hasScore ? HOT + ' ' + place.score : (FR ? 'Pas encore de cote' : 'No hot score yet') }, [
+                   'aria-label': hasScore ? HOT + ' ' + place.score : (FR ? 'Pas encore de cote' : 'No Hot Score yet') }, [
         el('span', { className: 'reco-score-num', text: hasScore ? String(place.score) : '–' }), el('span', { className: 'reco-score-label', text: HOT })
       ]),
-      el('span', { className: 'reco-score-counts muted small', text: hasScore ? counts.join(' · ') : (FR ? 'Pas encore de cote' : 'No hot score yet') })
+      el('span', { className: 'reco-score-counts muted small', text: hasScore ? counts.join(' · ') : (FR ? 'Pas encore de cote' : 'No Hot Score yet') })
     ]));
     var facts = [];
     if (DISTINCTION[place.distinction]) facts.push(el('span', { className: 'reco-fact reco-fact-' + place.distinction.replace('_', '-'), text: DISTINCTION[place.distinction] }));
@@ -405,7 +405,7 @@
   // "Scores from: All clubs ▾": count only one club's recos and dinners (remembered on this device)
   function scoreClubPicker() {
     var ids = Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; });
-    var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Cote : ' : 'Hot score from: ' })]);
+    var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Cote : ' : 'Hot Score from: ' })]);
     if (ids.length < 2) return el('span');
     var select = el('select', { 'aria-label': FR ? 'Compter les recos de' : 'Count the recos of' });
     select.appendChild(el('option', { value: '', text: FR ? 'tous les clubs' : 'all clubs' }));
