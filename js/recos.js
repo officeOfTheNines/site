@@ -324,10 +324,11 @@
     place.comments.forEach(function (c) { list.appendChild(commentLine(c, true)); });
     if (!place.comments.length) list.appendChild(el('li', { className: 'muted small', text: 'No recos you can see.' }));
     box.appendChild(list);
-    // "N supports" and "I have been too" under each reco (migration 022)
+    // "N supports" and "Support reco" under each reco (migration 022)
     if (window.NinesRecoSupports && place.comments.length) {
       window.NinesRecoSupports.attach(list, place, {
         canSupport: function (c) { return canAdd && !c.is_mine && c.visibility !== 'me'; },
+        placeName: place.name,
         onLayout: refitPopup,
         onChanged: function (what) { supportChanged(what); }
       });

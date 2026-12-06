@@ -1,10 +1,11 @@
-// "I have been too" on the members map (js/reco-supports.js): supports under each reco on a restaurant card.
+// Supports on the members map (js/reco-supports.js): "Support reco" under each reco on a restaurant card.
 //   NinesRecoSupports.attach(list, place, options)
 //     list     the card's <ul> of recos; each reco's <li> carries data-comment-id and .recoComment (its row)
 //     place    { id } the restaurant
-//     options  { canSupport(comment) -> bool, onLayout(), onChanged(what) }  what: 'added' | 'deleted'
+//     options  { canSupport(comment) -> bool, placeName, onLayout(), onChanged(what) }  what: 'added' | 'deleted'
 // Under each reco: "N supports ▾" (opens the list: who, when they went, note, photo, tags) and the button
-// "I have been too" (a short form: date, optional note, photo and #tags). One support per member per reco,
+// "Support reco", which opens "Have you been?": when (Today / This month / This year / Before that),
+// optional #tags, photo and note. One support per member per reco,
 // never on your own reco, never a future date, never on an "Only me" reco (the database checks it all).
 // Who supported comes from reco_supports_list(venue) (migration 022): a short name, a link only for visible
 // members. Photos live in the private "reco-photos" bucket, re-drawn on a canvas first (no location or
@@ -26,11 +27,14 @@
 
   var W = fr ? {
     supports: function (n) { return n + (n === 1 ? ' soutien' : ' soutiens'); },
-    beenToo: 'J’y suis allé aussi', youWent: 'Vous y êtes allé aussi', went: 'y est allé le ', you: 'Vous',
-    when: 'Quand y êtes-vous allé ?', note: 'Une note (facultatif)', photo: 'Une photo (facultatif)',
+    support: 'Soutenir la reco', youSupport: 'Vous soutenez cette reco', you: 'Vous',
+    title: 'Vous y êtes allé ?', about: function (who, place) { return 'Vous soutenez la reco de ' + who + ' sur ' + place + '.'; },
+    when: 'Quand ?', today: 'Aujourd’hui', thisMonth: 'Ce mois-ci', thisYear: 'Cette année', earlier: 'Avant',
+    wentDay: function (d) { return 'y est allé le ' + d; }, wentMonth: function (m) { return 'y est allé en ' + m; },
+    wentYear: function (y) { return 'y est allé en ' + y; }, wentEarlier: 'y est allé il y a un moment', note: 'Une note (facultatif)', photo: 'Une photo (facultatif)',
     tags: 'Des #tags (facultatif)', tagsHint: 'Mots en minuscules reliés par des tirets, ex. #diner-en-amoureux',
-    send: 'Envoyer', cancel: 'Annuler', del: 'Supprimer', delAsk: 'Supprimer votre soutien ?', sending: 'Envoi…',
-    future: 'La date ne peut pas être dans le futur.', noDate: 'Indiquez la date de votre visite.',
+    send: 'Soutenir', cancel: 'Annuler', del: 'Supprimer', delAsk: 'Supprimer votre soutien ?', sending: 'Envoi…',
+    noDate: 'Dites-nous quand vous y êtes allé.',
     badTags: 'Ces tags ne conviennent pas : ', tooMany: '12 tags au maximum.', photoOf: 'Photo de ',
     notImage: 'Ce fichier n’est pas une image.', tooBig: 'Cette photo dépasse 15 Mo.', unreadable: 'Cette image ne peut pas être lue.',
     failed: 'Impossible d’enregistrer votre soutien. ', delFailed: 'Impossible de supprimer votre soutien. ',
@@ -38,11 +42,14 @@
     hint: 'Votre soutien compte comme une reco de plus, à la date de la reco d’origine.'
   } : {
     supports: function (n) { return n + (n === 1 ? ' support' : ' supports'); },
-    beenToo: 'I have been too', youWent: 'You have been too', went: 'went on ', you: 'You',
-    when: 'When did you go?', note: 'A note (optional)', photo: 'A photo (optional)',
+    support: 'Support reco', youSupport: 'You support this reco', you: 'You',
+    title: 'Have you been?', about: function (who, place) { return 'You are supporting ' + who + '’s reco of ' + place + '.'; },
+    when: 'When?', today: 'Today', thisMonth: 'This month', thisYear: 'This year', earlier: 'Before that',
+    wentDay: function (d) { return 'went on ' + d; }, wentMonth: function (m) { return 'went in ' + m; },
+    wentYear: function (y) { return 'went in ' + y; }, wentEarlier: 'went a while ago', note: 'A note (optional)', photo: 'A photo (optional)',
     tags: 'Some #tags (optional)', tagsHint: 'Lowercase words joined by hyphens, e.g. #date-night',
-    send: 'Send', cancel: 'Cancel', del: 'Delete', delAsk: 'Delete your support?', sending: 'Sending…',
-    future: 'The date cannot be in the future.', noDate: 'Please give the date you went.',
+    send: 'Support this reco', cancel: 'Cancel', del: 'Delete', delAsk: 'Delete your support?', sending: 'Sending…',
+    noDate: 'Please say when you went.',
     badTags: 'These tags do not work: ', tooMany: '12 tags at most.', photoOf: 'Photo by ',
     notImage: 'That file is not an image.', tooBig: 'That photo is larger than 15 MB.', unreadable: 'That image could not be read.',
     failed: 'Could not save your support. ', delFailed: 'Could not delete your support. ',
@@ -55,6 +62,22 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function day(text) { return dateFormat.format(new Date(String(text).slice(0, 10) + 'T12:00:00')); }
+  var monthFormat = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric' });
+  // when they went, as saved: today -> that day; this month -> the 1st; this year -> 1 January; before that -> none
+  function visitFor(pick) {
+    var t = today();
+    if (pick === 'day') return { visited_when: 'day', visited_on: t };
+    if (pick === 'month') return { visited_when: 'month', visited_on: t.slice(0, 8) + '01' };
+    if (pick === 'year') return { visited_when: 'year', visited_on: t.slice(0, 5) + '01-01' };
+    return { visited_when: 'earlier', visited_on: null };
+  }
+  function wentText(s) {
+    var w = s.visited_when || 'day';
+    if (w === 'earlier' || !s.visited_on) return W.wentEarlier;
+    if (w === 'year') return W.wentYear(String(s.visited_on).slice(0, 4));
+    if (w === 'month') return W.wentMonth(monthFormat.format(new Date(String(s.visited_on).slice(0, 10) + 'T12:00:00')));
+    return W.wentDay(day(s.visited_on));
+  }
 
   // "#Date-night, wine  #natural-wine" -> { tags: ['date-night', 'wine', 'natural-wine'], bad: [] }
   function parseTags(text) {
@@ -141,18 +164,11 @@
       text: W.supports(sups.length) + (sups.length ? (open ? ' ▴' : ' ▾') : '') });
     toggle.disabled = !sups.length;
     bar.appendChild(toggle);
-    var formSlot = el('div', { className: 'reco-support-form-slot' });
     if (mine) {
-      bar.appendChild(el('span', { className: 'reco-support-mine muted small', text: W.youWent }));
+      bar.appendChild(el('span', { className: 'reco-support-mine muted small', text: W.youSupport }));
     } else if (options.canSupport && options.canSupport(c)) {
-      var add = el('button', { type: 'button', className: 'button secondary reco-support-add', text: W.beenToo });
-      add.addEventListener('click', function () {
-        add.hidden = true;
-        formSlot.replaceChildren(form(c, function () { add.hidden = false; formSlot.replaceChildren(); if (options.onLayout) options.onLayout(); }, options));
-        if (options.onLayout) options.onLayout();
-        var first = formSlot.querySelector('input');
-        if (first) first.focus();
-      });
+      var add = el('button', { type: 'button', className: 'button secondary reco-support-add', text: W.support });
+      add.addEventListener('click', function () { openDialog(c, options, add); });
       bar.appendChild(add);
     }
     var listNode = el('ul', { className: 'reco-support-list' });
@@ -167,7 +183,6 @@
       if (options.onLayout) options.onLayout();
     });
     box.appendChild(bar);
-    box.appendChild(formSlot);
     box.appendChild(listNode);
     li.appendChild(box);
   }
@@ -180,7 +195,7 @@
     } else {
       who = el('span', { className: 'reco-author', text: s.is_mine ? W.you : s.author_label });
     }
-    var parts = [el('p', { className: 'reco-support-head' }, [who, el('span', { className: 'muted', text: ' ' + W.went + day(s.visited_on) })])];
+    var parts = [el('p', { className: 'reco-support-head' }, [who, el('span', { className: 'muted', text: ' ' + wentText(s) })])];
     if (s.note) parts.push(el('p', { className: 'reco-support-note', text: s.note }));
     if (s.tags && s.tags.length) parts.push(el('p', { className: 'reco-tags' }, s.tags.map(function (t) { return el('span', { className: 'reco-tag', text: '#' + t }); })));
     var url = s.photo_path && urls[s.photo_path];
@@ -204,32 +219,46 @@
     return el('li', { className: 'reco-support-item' }, parts);
   }
 
-  function form(c, onCancel, options) {
+  // "Have you been?": a dialog over the map (phones and computers alike)
+  function openDialog(c, options, opener) {
     var uid = 'sup-' + c.comment_id;
-    var dateInput = el('input', { type: 'date', id: uid + '-date', value: today(), max: today(), required: true });
+    var picks = [['day', W.today], ['month', W.thisMonth], ['year', W.thisYear], ['earlier', W.earlier]];
+    var whenBox = el('div', { className: 'reco-when', role: 'radiogroup', 'aria-labelledby': uid + '-when' }, picks.map(function (p, i) {
+      var id = uid + '-w-' + p[0];
+      return el('span', { className: 'reco-when-option' }, [
+        el('input', { type: 'radio', name: uid + '-when', id: id, value: p[0], checked: i === 0 }),
+        el('label', { 'for': id, text: p[1] })
+      ]);
+    }));
     var noteInput = el('textarea', { id: uid + '-note', rows: '2', maxlength: String(NOTE_MAX) });
     var photoInput = el('input', { type: 'file', id: uid + '-photo', accept: 'image/*' });
     var tagsInput = el('input', { type: 'text', id: uid + '-tags', placeholder: '#date-night', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': uid + '-tags-hint' });
     var error = el('p', { className: 'message error', role: 'alert' });
     var send = el('button', { type: 'submit', className: 'button', text: W.send });
     var cancel = el('button', { type: 'button', className: 'button secondary', text: W.cancel });
-    cancel.addEventListener('click', onCancel);
     var f = el('form', { className: 'reco-support-form', novalidate: true }, [
-      el('div', { className: 'field' }, [el('label', { 'for': uid + '-date', text: W.when }), dateInput]),
-      el('div', { className: 'field' }, [el('label', { 'for': uid + '-note', text: W.note }), noteInput]),
-      el('div', { className: 'field' }, [el('label', { 'for': uid + '-photo', text: W.photo }), photoInput]),
+      el('h2', { id: uid + '-title', text: W.title }),
+      el('p', { className: 'muted small', text: W.about(c.author_label, options.placeName || '') }),
+      el('div', { className: 'field' }, [el('p', { className: 'field-label', id: uid + '-when', text: W.when }), whenBox]),
       el('div', { className: 'field' }, [el('label', { 'for': uid + '-tags', text: W.tags }), tagsInput,
         el('p', { className: 'hint', id: uid + '-tags-hint', text: W.tagsHint })]),
+      el('div', { className: 'field' }, [el('label', { 'for': uid + '-photo', text: W.photo }), photoInput]),
+      el('div', { className: 'field' }, [el('label', { 'for': uid + '-note', text: W.note }), noteInput]),
       error,
-      el('div', { className: 'reco-support-form-actions' }, [send, cancel]),
+      el('div', { className: 'actions' }, [send, cancel]),
       el('p', { className: 'hint', text: W.hint })
     ]);
+    var dialog = el('dialog', { className: 'dialog reco-support-dialog', 'aria-labelledby': uid + '-title', 'data-no-i18n': true }, [f]);
+    document.body.appendChild(dialog);
+    function done() { if (dialog.open) dialog.close(); dialog.remove(); if (opener && opener.isConnected) opener.focus(); }
+    cancel.addEventListener('click', done);
+    dialog.addEventListener('cancel', function (e) { e.preventDefault(); done(); });   // Escape
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) done(); });   // a tap outside the box
     f.addEventListener('submit', async function (e) {
       e.preventDefault();
       error.textContent = '';
-      var visited = dateInput.value;
-      if (!visited) { error.textContent = W.noDate; return; }
-      if (visited > today()) { error.textContent = W.future; return; }
+      var chosen = f.querySelector('input[name="' + uid + '-when"]:checked');
+      if (!chosen) { error.textContent = W.noDate; return; }
       var parsed = parseTags(tagsInput.value);
       if (parsed.bad.length) { error.textContent = W.badTags + parsed.bad.join(' '); return; }
       if (parsed.tags.length > 12) { error.textContent = W.tooMany; return; }
@@ -244,21 +273,25 @@
           var up = await N.client.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
           if (up.error) { path = null; throw up.error; }
         }
+        var visit = visitFor(chosen.value);
         var r = await N.client.from('reco_supports').insert({
-          reco_id: c.comment_id, visited_on: visited, note: noteInput.value.trim() || null, photo_path: path, tags: parsed.tags
+          reco_id: c.comment_id, visited_when: visit.visited_when, visited_on: visit.visited_on,
+          note: noteInput.value.trim() || null, photo_path: path, tags: parsed.tags
         }).select('id');
         if (r.error) throw r.error;
         expanded[c.comment_id] = true;
+        done();
         if (options.onChanged) options.onChanged('added');
       } catch (err) {
         if (path) N.client.storage.from(BUCKET).remove([path]);   // no orphan photo
         error.textContent = W.failed + (/reco_supports_once|duplicate key/.test(String(err && err.message)) ? W.already : N.friendlyError(err));
         send.disabled = false;
         send.textContent = W.send;
-        if (options.onLayout) options.onLayout();
       }
     });
-    return f;
+    dialog.showModal();
+    var first = f.querySelector('input[type=radio]');
+    if (first) first.focus();
   }
 
   window.NinesRecoSupports = { attach: attach, parseTags: parseTags };

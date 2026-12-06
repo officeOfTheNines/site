@@ -1,5 +1,5 @@
 -- ===========================================================================
--- STEP 22: "I have been too" (supports) on the map, support photos, map settings for super admins
+-- STEP 22: "Support reco" (supports) on the map, support photos, map settings for super admins
 -- ===========================================================================
 --
 -- Run once in the Supabase SQL Editor, after 021. Safe to run again. Nothing existing is deleted or
@@ -8,6 +8,9 @@
 -- 1. Who supported a reco is shown the way reco authors are: a short name ("Jean-Baptiste S."), with a
 --    link only for visible members. So members no longer read reco_supports.profile_id directly (the
 --    same rule as reco_comments.profile_id); reco_supports_list(venue) gives the list.
+--    When they went is a quick pick: today (that date), this month, this year, or before that. visited_when
+--    says which; visited_on holds the day, the 1st of the month, the 1st of January, or nothing (before
+--    that). The score does not use this date (it counts from the reco, or from when the support was added).
 -- 2. A PRIVATE storage bucket "reco-photos" for support photos, at supports/<random id>.jpg. A photo is
 --    seen by whoever can see the reco it supports (the same rule as the support itself), and by the
 --    person who uploaded it. Members upload only into supports/; only the uploader can delete.
@@ -20,16 +23,29 @@ begin;
 -- 1. Supporters: read through reco_supports_list() only
 -- ---------------------------------------------------------------------------
 revoke select on table public.reco_supports from authenticated;
-grant select (id, reco_id, visited_on, note, photo_path, tags, created_at) on table public.reco_supports to authenticated;
 -- the supporter is always the member who adds the support
 alter table public.reco_supports alter column profile_id set default public.current_profile_id();
+-- when they went: today / this month / this year / before that
+alter table public.reco_supports add column if not exists visited_when text not null default 'day';
+alter table public.reco_supports alter column visited_on drop not null;
+alter table public.reco_supports drop constraint if exists reco_supports_visited_when;
+alter table public.reco_supports add constraint reco_supports_visited_when check (
+  (visited_when = 'day'     and visited_on is not null) or
+  (visited_when = 'month'   and visited_on is not null and extract(day from visited_on) = 1) or
+  (visited_when = 'year'    and visited_on is not null and extract(month from visited_on) = 1 and extract(day from visited_on) = 1) or
+  (visited_when = 'earlier' and visited_on is null));
+grant insert (visited_when) on table public.reco_supports to authenticated;
+grant update (visited_when) on table public.reco_supports to authenticated;
+grant select (id, reco_id, visited_on, visited_when, note, photo_path, tags, created_at) on table public.reco_supports to authenticated;
 
 -- the supports on one restaurant's recos that the viewer may see, newest visit first
+drop function if exists public.reco_supports_list(uuid);
 create or replace function public.reco_supports_list(p_venue uuid)
 returns table (
   id            uuid,
   reco_id       uuid,
-  visited_on    date,
+  visited_on    date,          -- null when visited_when = 'earlier'
+  visited_when  text,          -- day | month | year | earlier
   note          text,
   photo_path    text,
   tags          text[],
@@ -43,7 +59,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select s.id, s.reco_id, s.visited_on, s.note, s.photo_path, s.tags, s.created_at,
+  select s.id, s.reco_id, s.visited_on, s.visited_when, s.note, s.photo_path, s.tags, s.created_at,
          public.reco_author_label(pr.display_name),
          case when public.is_visible_member(s.profile_id) or s.profile_id = public.current_profile_id()
               then s.profile_id end,
@@ -54,7 +70,7 @@ as $$
   where public.has_any_access()
     and c.venue_id = p_venue
     and public.can_see_reco_comment(c.visibility, c.club_id, c.profile_id)
-  order by s.visited_on desc, s.created_at desc;
+  order by s.visited_on desc nulls last, s.created_at desc;
 $$;
 
 -- ---------------------------------------------------------------------------
