@@ -110,18 +110,14 @@
   // Reco scores and pins (migration 021, js/reco-pins.js). Scores are computed by the database on each
   // load (restaurant_scores: recos, supports and dinners recommended afterwards, fading with time);
   // reco_settings holds the pin rules (floor, spacing, cells, base zoom). scoreClub: count only one club's
-  // recos and dinners (e.g. a Nines member in Paris picks Dîner des Ronds); null = every club.
-  var SCORE_CLUB_KEY = 'nines.recos.scoreClub';
+  // recos and dinners (e.g. a Nines member in Paris picks Dîner des Ronds); null = every club, the choice
+  // each time the map opens (not remembered).
+  var SCORE_CLUB_KEY = 'nines.recos.scoreClub';   // the old remembered choice, cleared
   var pinSettings = { score_floor: 25, pin_spacing_px: 38, cell_px: 150, base_zoom: 12 };
-  var scoreClub = readScoreClub();
+  var scoreClub = null;
   var clubNames = {};            // club id -> name (from clubs, for the score filter)
   var dinedVenues = {};          // venue id -> true when the current club has dined there (gold pins)
-  function readScoreClub() {
-    try { var v = window.localStorage.getItem(SCORE_CLUB_KEY); return /^[0-9]+$/.test(v || '') ? Number(v) : null; } catch (e) { return null; }
-  }
-  function saveScoreClub(v) {
-    try { if (v) window.localStorage.setItem(SCORE_CLUB_KEY, String(v)); else window.localStorage.removeItem(SCORE_CLUB_KEY); } catch (e) { /* not kept */ }
-  }
+  try { window.localStorage.removeItem(SCORE_CLUB_KEY); } catch (e) { /* nothing kept */ }
 
   var statusTimer = null;
   function showError(text) { clearTimeout(statusTimer); statusBox.textContent = ''; errorBox.textContent = text || ''; }
@@ -354,7 +350,8 @@
   }
 
   // ---- The score on the card ----
-  // The exact score out of 100, recos and supports counted, the Michelin distinction, Green Star, closed,
+  // The hot score (0 to 99, never shown as "/100": it is not a percentage, 30 to 40 is already good),
+  // recos and supports counted, the Michelin distinction, Green Star, closed,
   // the restaurant's tags (from its recos), the raw total as a small detail, and which club's recos count.
   var FR = N.lang === 'fr';
   var DISTINCTION = {
@@ -374,12 +371,22 @@
       counts.push(plural(place.supportCount, 'support', 'supports'));
       if (place.dinnerCount) counts.push(FR ? plural(place.dinnerCount, 'dîner', 'dîners') : plural(place.dinnerCount, 'dinner', 'dinners'));
     }
+    var HOT = FR ? 'Cote' : 'Hot Score';
+    // no score: only "Only me" recos here (never counted), or none from the club chosen in "Recos from"
+    var noScore = place.comments.length && place.comments.every(function (c) { return c.visibility === 'me'; })
+      ? (FR ? (place.comments.length === 1 ? 'Privé : vous seul voyez cette reco' : 'Privé : vous seul voyez ces recos')
+            : (place.comments.length === 1 ? 'Private: only you can see this reco' : 'Private: only you can see these recos'))
+      : scoreClub && clubNames[scoreClub]
+        ? (FR ? 'Pas encore de reco de ' + clubNames[scoreClub] : 'No ' + clubNames[scoreClub] + ' recos yet')
+        : (FR ? 'Pas encore de cote' : 'No Hot Score yet');
+    var HOT_HELP = FR ? 'Plus elle est haute, plus le lieu a la cote : recos et soutiens récents, dîners du club. Ce n’est pas un pourcentage.'
+                      : 'The higher, the hotter: recent recos, supports and club dinners. Not a percentage.';
     box.appendChild(el('div', { className: 'reco-score-head' }, [
-      el('span', { className: 'reco-score-value' + (hasScore ? '' : ' is-empty'),
-                   'aria-label': hasScore ? (FR ? 'Note ' + place.score + ' sur 100' : 'Score ' + place.score + ' out of 100') : (FR ? 'Pas encore de note' : 'No score yet') }, [
-        el('span', { className: 'reco-score-num', text: hasScore ? String(place.score) : '–' }), el('span', { className: 'reco-score-max', text: '/100' })
+      el('span', { className: 'reco-score-value' + (hasScore ? '' : ' is-empty'), title: HOT_HELP,
+                   'aria-label': hasScore ? HOT + ' ' + place.score : noScore }, [
+        el('span', { className: 'reco-score-num', text: hasScore ? String(place.score) : '–' }), el('span', { className: 'reco-score-label', text: HOT })
       ]),
-      el('span', { className: 'reco-score-counts muted small', text: hasScore ? counts.join(' · ') : (FR ? 'Pas encore de note' : 'No score yet') })
+      el('span', { className: 'reco-score-counts muted small', text: hasScore ? counts.join(' · ') : noScore })
     ]));
     var facts = [];
     if (DISTINCTION[place.distinction]) facts.push(el('span', { className: 'reco-fact reco-fact-' + place.distinction.replace('_', '-'), text: DISTINCTION[place.distinction] }));
@@ -398,13 +405,13 @@
     box.appendChild(foot);
     return box;
   }
-  // "Scores from: All clubs ▾": count only one club's recos and dinners (remembered on this device)
+  // "Recos from: All clubs ▾": count only one club's recos and dinners (All clubs each time the map opens)
   function scoreClubPicker() {
     var ids = Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; });
-    var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Notes : ' : 'Scores from: ' })]);
+    var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Recos de : ' : 'Recos from: ' })]);
     if (ids.length < 2) return el('span');
     var select = el('select', { 'aria-label': FR ? 'Compter les recos de' : 'Count the recos of' });
-    select.appendChild(el('option', { value: '', text: FR ? 'tous les clubs' : 'all clubs' }));
+    select.appendChild(el('option', { value: '', text: FR ? 'Tous les clubs' : 'All clubs' }));
     ids.forEach(function (id) {
       var o = el('option', { value: String(id), text: clubNames[id] });
       if (id === scoreClub) o.selected = true;
@@ -636,7 +643,6 @@
   // a new score club: new scores, new pins, and the open card shows them
   async function setScoreClub(value) {
     scoreClub = value || null;
-    saveScoreClub(scoreClub);
     var scores = await loadScores();
     places.forEach(function (p) { applyScore(p, scores[p.id]); if (markers[p.id]) setPinIcon(p); });
     placePins();

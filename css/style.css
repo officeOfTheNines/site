@@ -1480,7 +1480,7 @@ body.has-member-sheet { overflow: hidden; }
 .reco-score-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .reco-score-num { font-size: 1.6rem; line-height: 1; color: var(--brass); }
 .reco-score-value.is-empty .reco-score-num { color: var(--muted); }
-.reco-score-max { font-size: 0.85rem; color: var(--muted); margin-left: 1px; }
+.reco-score-label { font-size: 0.85rem; color: var(--muted); margin-left: 6px; }
 .reco-facts, .reco-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .reco-fact { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
 .reco-fact-1-star, .reco-fact-2-stars, .reco-fact-3-stars, .reco-fact-plate { border-color: var(--brass); color: var(--brass); }
