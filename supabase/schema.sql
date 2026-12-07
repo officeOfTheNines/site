@@ -3867,5 +3867,24 @@ $$;
 revoke execute on function public.reco_venue_dinners() from public, anon;
 grant execute on function public.reco_venue_dinners() to authenticated;
 
+-- who supported which reco, for the map's member filter (see migrations/024_reco_supporters.sql)
+create or replace function public.reco_supporters()
+returns table (reco_id uuid, venue_id uuid, supporter_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select s.reco_id, c.venue_id, s.profile_id
+  from public.reco_supports s
+  join public.reco_comments c on c.id = s.reco_id
+  where public.has_any_access()
+    and public.can_see_reco_comment(c.visibility, c.club_id, c.profile_id)
+    and (public.is_visible_member(s.profile_id) or s.profile_id = public.current_profile_id());
+$$;
+
+revoke execute on function public.reco_supporters() from public, anon;
+grant execute on function public.reco_supporters() to authenticated;
+
 
 commit;
