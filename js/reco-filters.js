@@ -8,11 +8,11 @@
 //                  onChange(what) }   what = 'club' when the club changed (new Trend scores), else 'filter'
 // From top to bottom:
 //   Recos from (All clubs | a club): restaurants with a reco posted from that club; the Trend counts that
-//     club only (the page reloads the scores). My club members (All members | me | a member): restaurants
-//     that member recommended.
+//     club only (the page reloads the scores; the cards' own "Recos from" follows). My club members (All
+//     members | me | a member): restaurants that member recommended or supported.
 //   Trend: a range from 0 to ∞ (∞ = no upper limit; 100 is never shown). Restaurants without a Trend
 //     pass only while the low end is 0.
-//   Michelin: a range Bib Gourmand … 3 stars (the whole range = no filter) and a Green Star toggle; a
+//   Michelin: a range None, Bib Gourmand … 3 stars (the whole range = no filter; Bib … 3★ = any distinction) and a Green Star toggle; a
 //     restaurant passes if it is in the range or (when on) has a Green Star.
 //   Tags: the 5 most used by my clubs' members as chips, any other tag through a box that completes it.
 //     A restaurant passes if it has any chosen tag.
@@ -52,12 +52,14 @@
     min: 'minimum', max: 'maximum'
   };
 
-  // Trend stops: 0, 5 … 95, then ∞ (stored as 100: no upper limit)
+  // Trend: every whole number 0 … 99, then ∞ (stored as 100: no upper limit)
   var TREND_TOP = 100;
   // Michelin stops, left to right
-  var STARS = ['bib', '1_star', '2_stars', '3_stars'];
-  var STAR_LABEL = ['Bib', '1★', '2★', '3★'];
-  var STAR_TEXT = fr ? ['Bib Gourmand', '1 étoile', '2 étoiles', '3 étoiles'] : ['Bib Gourmand', '1 star', '2 stars', '3 stars'];
+  // (None = no Bib or star: no distinction, or only the Michelin plate)
+  var STARS = ['none', 'bib', '1_star', '2_stars', '3_stars'];
+  var STAR_LABEL = fr ? ['Aucune', 'Bib', '1★', '2★', '3★'] : ['None', 'Bib', '1★', '2★', '3★'];
+  var STAR_TEXT = fr ? ['Aucune distinction', 'Bib Gourmand', '1 étoile', '2 étoiles', '3 étoiles'] : ['No distinction', 'Bib Gourmand', '1 star', '2 stars', '3 stars'];
+  function starIndex(p) { var i = STARS.indexOf(p.distinction); return i === -1 ? 0 : i; }   // plate, unknown: None
 
   function blank() {
     return { club: null, member: null, trend: [0, TREND_TOP], stars: [0, STARS.length - 1], green: false, tags: [], hideClosed: false };
@@ -77,15 +79,16 @@
       if (state.hideClosed && p.closed) return false;
       var comments = p.comments || [];
       if (state.club && !comments.some(function (c) { return c.club_id === state.club; })) return false;
-      if (state.member && !comments.some(function (c) { return c.author_id === state.member; })) return false;
+      if (state.member && !comments.some(function (c) { return c.author_id === state.member; }) &&
+          (p.supporters || []).indexOf(state.member) === -1) return false;
       if (trendOn()) {
         var s = typeof p.score === 'number' ? p.score : null;
         if (s === null) { if (state.trend[0] > 0) return false; }
         else if (s < state.trend[0] || (state.trend[1] < TREND_TOP && s > state.trend[1])) return false;
       }
       if (starsOn() || state.green) {
-        var i = STARS.indexOf(p.distinction);
-        var inRange = starsOn() && i !== -1 && i >= state.stars[0] && i <= state.stars[1];
+        var i = starIndex(p);
+        var inRange = starsOn() && i >= state.stars[0] && i <= state.stars[1];
         if (!inRange && !(state.green && p.green)) return false;
       }
       if (state.tags.length && !(p.tags || []).some(function (x) { return state.tags.indexOf(x) !== -1; })) return false;
@@ -211,9 +214,8 @@
       var trendShown = el('span', { className: 'filter-range-value' });
       function trendText(v) { return v >= TREND_TOP ? W.infinity : String(v); }
       function paintTrend() { trendShown.textContent = trendText(state.trend[0]) + ' – ' + trendText(state.trend[1]); }
-      var trendRange = range2(W.trend, TREND_TOP / 5, [state.trend[0] / 5, state.trend[1] / 5], trendTicks,
-        function (v) { return trendText(v * 5); },
-        function (v) { state.trend = [v[0] * 5, v[1] * 5]; paintTrend(); update(); });
+      var trendRange = range2(W.trend, TREND_TOP, state.trend, trendTicks, trendText,
+        function (v) { state.trend = v; paintTrend(); update(); });
       paintTrend();
 
       // Michelin Bib … 3★, and the Green Star toggle on the right
