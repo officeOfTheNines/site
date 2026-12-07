@@ -116,7 +116,7 @@
   var pinSettings = { score_floor: 25, pin_spacing_px: 38, cell_px: 150, base_zoom: 12 };
   var scoreClub = null;
   var clubNames = {};            // club id -> name (from clubs, for the score filter)
-  var dinedVenues = {};          // venue id -> true when the current club has dined there (gold pins)
+  var dinedVenues = {};          // venue id -> true when one of the member's clubs has dined there (gold pins)
   var venueClubDinners = {};     // venue id -> [{ club_id, club_name, dined_month }] any club (migration 023)
   try { window.localStorage.removeItem(SCORE_CLUB_KEY); } catch (e) { /* nothing kept */ }
 
@@ -624,7 +624,7 @@
     venueClubDinners = {};
     if (!r.error) (r.data || []).forEach(function (row) { (venueClubDinners[row.venue_id] = venueClubDinners[row.venue_id] || []).push(row); });
   }
-  // bronze pin: a club the member is not in dined there, and the current club did not
+  // bronze pin: only clubs the member is not in dined there (any dinner of their own clubs makes it gold)
   function otherDined(p) {
     if (p.dined) return false;
     return (venueClubDinners[p.id] || []).some(function (x) { return !isMemberClub(x.club_id); });
@@ -642,15 +642,13 @@
     });
   }
 
-  // the current club's past dinners (gold pins); places already drawn get their new colour
+  // gold pins: any of the member's clubs has dined there, whichever club is current; places already drawn
+  // get their new colour
   function loadDined() {
     if (!memberClubs.length) return Promise.resolve();
     return venueDinners().then(function (byVenue) {
-      var club = currentClubId();
       dinedVenues = {};
-      Object.keys(byVenue).forEach(function (id) {
-        if (byVenue[id].some(function (x) { return x.club.club_id === club; })) dinedVenues[id] = true;
-      });
+      Object.keys(byVenue).forEach(function (id) { if (byVenue[id].length) dinedVenues[id] = true; });   // their clubs only
       var changed = false;
       places.forEach(function (p) {
         var before = !!p.dined + ':' + !!p.otherDined;
@@ -888,7 +886,7 @@
   async function refresh(openId, fromLink) {
     try {
       await load();
-      loadDined();   // gold pins where the current club has dined (when its dinners arrive)
+      loadDined();   // gold pins where one of the member's clubs has dined (when the dinners arrive)
       if (openId) openPlace(openId, fromLink);
     } catch (error) {
       showError('Could not load the recos. ' + N.friendlyError(error));
@@ -1739,7 +1737,7 @@
       window.NinesClubSwitch.onChange(async function () {
         closeCards();
         goHome(false);   // the new club's home (not while the member is moving the map or used "find me")
-        loadDined();     // gold pins follow the current club
+        loadDined();     // (gold does not depend on the current club; kept so a new club's dinners are read)
         if (mode !== 'events') { dinnerClubId = null; return; }
         try { await loadDinners(); } catch (error) { showError('Could not load the dinners. ' + N.friendlyError(error)); }
       });

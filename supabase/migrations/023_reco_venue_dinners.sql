@@ -7,8 +7,8 @@
 --
 -- reco_venue_dinners(): for every restaurant the member can see on the Recos map, the past dinners any
 -- club held there: the club, its name and the MONTH (the 1st of that month, never the exact day).
--- The page colours a pin gold when the member's current club dined there, bronze when a club the member is
--- not in did, and the card says "Dîner des Ronds dined here in May 2022" (no link to the other club's dinner).
+-- The page colours a pin gold when one of the member's clubs dined there, bronze when only clubs the member
+-- is not in did, and the card says "Dîner des Ronds dined here in May 2022" (no link to the other club's dinner).
 -- Nothing else about the dinner (brigadiers, ratings, attendees, menu) is returned, and a restaurant the
 -- member cannot see on the Recos map is never listed (can_see_reco_place), so this cannot be used to
 -- browse another club's dinners.
