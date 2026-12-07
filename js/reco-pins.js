@@ -4,10 +4,10 @@
 //   NinesRecoPins.pick(items, options) -> the ids of the pins to show (see below)
 // place: { score (0-99, or null), distinction ('none' | 'plate' | 'bib' | '1_star' | '2_stars' | '3_stars'),
 //          green (Green Star), closed, dined (the current club has dined there),
-//          otherDined (another club has dined there, the current club has not) }
+//          otherDined (a club the member is not in has dined there, the current club has not) }
 //
 // Look (spec "Pin look"): every pin the same size, 2px outline #0b1a14. Fill gold when the current club has
-// dined there, silver when only another club has, white otherwise; closed restaurants grey with a small red cross. The score in the middle in
+// dined there, bronze when a club the member is not in has (and the current club has not), white otherwise; closed restaurants grey with a small red cross. The score in the middle in
 // bold dark text. Stars under the score, all the same small size: Michelin 1 to 3 (dark), or one red star
 // for a Bib Gourmand, then a Green Star last (so up to 4). 1 star centred, 2 side by side, 3 as an inverted
 // triangle, 4 as three across and one below; with 3 or more the score moves up 2.5 px.
@@ -16,7 +16,7 @@
 
   var OUTLINE = '#0b1a14';
   var GOLD = '#d9b45b';
-  var SILVER = '#c3c9cf';
+  var BRONZE = '#cd7f32';
   var WHITE = '#ffffff';
   var GREY = '#56635b';
   var RED = '#c8102e';
@@ -58,7 +58,7 @@
 
   function svg(place) {
     var closed = !!place.closed;
-    var fill = closed ? GREY : place.dined ? GOLD : place.otherDined ? SILVER : WHITE;
+    var fill = closed ? GREY : place.dined ? GOLD : place.otherDined ? BRONZE : WHITE;
     var ink = closed ? '#eef1ef' : OUTLINE;
     var colours = starColours(place).slice(0, 4);
     var lay = layout(colours.length);
@@ -125,5 +125,5 @@
     return shown;
   }
 
-  window.NinesRecoPins = { svg: svg, icon: icon, pick: pick, colours: { gold: GOLD, silver: SILVER, grey: GREY, red: RED, green: GREEN, outline: OUTLINE } };
+  window.NinesRecoPins = { svg: svg, icon: icon, pick: pick, colours: { gold: GOLD, bronze: BRONZE, grey: GREY, red: RED, green: GREEN, outline: OUTLINE } };
 })();

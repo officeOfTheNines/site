@@ -618,17 +618,16 @@
     if (!r.error && r.data) { pinSettings = r.data; settingsLoaded = true; }
   }
   // which clubs have dined at each restaurant: club and month only (reco_venue_dinners, migration 023);
-  // without 023 there are simply no silver pins and no "… dined here" lines for other clubs
+  // without 023 there are simply no bronze pins and no "… dined here" lines for other clubs
   async function loadVenueClubDinners() {
     var r = await client.rpc('reco_venue_dinners');
     venueClubDinners = {};
     if (!r.error) (r.data || []).forEach(function (row) { (venueClubDinners[row.venue_id] = venueClubDinners[row.venue_id] || []).push(row); });
   }
-  // silver pin: another club than the current one dined there, the current club did not
+  // bronze pin: a club the member is not in dined there, and the current club did not
   function otherDined(p) {
     if (p.dined) return false;
-    var club = currentClubId();
-    return (venueClubDinners[p.id] || []).some(function (x) { return x.club_id !== club; });
+    return (venueClubDinners[p.id] || []).some(function (x) { return !isMemberClub(x.club_id); });
   }
   function isMemberClub(id) { return memberClubs.some(function (c) { return c.club_id === id; }); }
   // "Dîner des Ronds dined here in May 2022" for clubs the member is not in (no link, for now)
