@@ -12,7 +12,7 @@
 
   var client = N.client;
   var el = N.el;
-  var VISIBILITY = ['everyone', 'club', 'me'];
+  var VISIBILITY = ['me', 'club', 'everyone'];   // the ruler, left to right; Everyone (right) by default
   var VISIBILITY_TEXT = {
     everyone: 'Everyone: members of every club can see it.',
     club: 'My club: only members of the club you post as can see it.',
@@ -48,7 +48,6 @@
   var searchClear = document.getElementById('recos-search-clear');
   var searchList = document.getElementById('recos-search-results');
   var tipNode = document.getElementById('recos-tip');
-  var scopeEmptyNode = document.getElementById('recos-scope-empty');
   var filterEmptyNode = document.getElementById('recos-filter-empty');
 
   var addOpen = document.getElementById('add-open');
@@ -93,10 +92,10 @@
   var canAdd = false;     // members with a profile; office accounts cannot post
   var pressMarker = null; // temporary marker where a long-press happened
   var userId = null;
-  var scope = 'my_clubs'; // shared with the home feed (js/scope.js)
-  var scopeIds = null;    // "My clubs": the ids of the places in scope (from reco_scope_venue_ids)
-  var forcedId = null;    // a place opened from a link stays on the map whatever the scope
-  var filters = null;     // Guide / tags / hide closed (js/reco-filters.js)
+  var forcedId = null;    // a place opened from a link stays on the map whatever the filters
+  var filters = null;     // club, member, Trend, Michelin, tags, hide closed (js/reco-filters.js)
+  var myName = null;      // the member's full name (first in "My club members")
+  var clubMembers = null; // profile id -> full name: current members of the member's clubs (directory)
   var focusId = null;     // a place being opened: its pin stays while the map moves there
 
   // Events mode: the current club's dinners instead of the recos (club_dinner_map)
@@ -110,8 +109,8 @@
   // Reco scores and pins (migration 021, js/reco-pins.js). Scores are computed by the database on each
   // load (restaurant_scores: recos, supports and dinners recommended afterwards, fading with time);
   // reco_settings holds the pin rules (floor, spacing, cells, base zoom). scoreClub: count only one club's
-  // recos and dinners (e.g. a Nines member in Paris picks Dîner des Ronds); null = every club, the choice
-  // each time the map opens (not remembered).
+  // recos and dinners, set by "Recos from" in the filters (e.g. a Nines member in Paris picks Dîner des
+  // Ronds); null = every club, each time the map opens (not remembered).
   var SCORE_CLUB_KEY = 'nines.recos.scoreClub';   // the old remembered choice, cleared
   var pinSettings = { score_floor: 25, pin_spacing_px: 38, cell_px: 150, base_zoom: 12 };
   var scoreClub = null;
@@ -373,16 +372,16 @@
       counts.push(plural(place.supportCount, 'support', 'supports'));
       if (place.dinnerCount) counts.push(FR ? plural(place.dinnerCount, 'dîner', 'dîners') : plural(place.dinnerCount, 'dinner', 'dinners'));
     }
-    var HOT = FR ? 'Cote' : 'Hot Score';
-    // no score: only "Only me" recos here (never counted), or none from the club chosen in "Recos from"
+    var HOT = FR ? 'Cote' : 'Trend';
+    // no score: only "Only me" recos here (never counted), or none from the club chosen in the filters' "Recos from"
     var noScore = place.comments.length && place.comments.every(function (c) { return c.visibility === 'me'; })
       ? (FR ? (place.comments.length === 1 ? 'Privé : vous seul voyez cette reco' : 'Privé : vous seul voyez ces recos')
             : (place.comments.length === 1 ? 'Private: only you can see this reco' : 'Private: only you can see these recos'))
       : scoreClub && clubNames[scoreClub]
         ? (FR ? 'Pas encore de reco de ' + clubNames[scoreClub] : 'No ' + clubNames[scoreClub] + ' recos yet')
-        : (FR ? 'Pas encore de cote' : 'No Hot Score yet');
+        : (FR ? 'Pas encore de cote' : 'No Trend yet');
     var HOT_HELP = FR ? 'Plus elle est haute, plus le lieu a la cote : recos et soutiens récents, dîners du club. Ce n’est pas un pourcentage.'
-                      : 'The higher, the hotter: recent recos, supports and club dinners. Not a percentage.';
+                      : 'The higher, the more it is trending: recent recos, supports and club dinners. Not a percentage.';
     box.appendChild(el('div', { className: 'reco-score-head' }, [
       el('span', { className: 'reco-score-value' + (hasScore ? '' : ' is-empty'), title: HOT_HELP,
                    'aria-label': hasScore ? HOT + ' ' + place.score : noScore }, [
@@ -403,28 +402,8 @@
     }
     var foot = el('p', { className: 'reco-score-foot muted small' });
     if (hasScore) foot.appendChild(el('span', { className: 'reco-score-raw', title: FR ? 'Total avant mise à l’échelle' : 'Total before scaling', text: 'raw ' + place.raw.toFixed(2) }));
-    foot.appendChild(scoreClubPicker());
-    box.appendChild(foot);
+    if (foot.firstChild) box.appendChild(foot);
     return box;
-  }
-  // "Recos from: All clubs ▾": count only one club's recos and dinners (All clubs each time the map opens)
-  function scoreClubPicker() {
-    var ids = Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; });
-    var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Recos de : ' : 'Recos from: ' })]);
-    if (ids.length < 2) return el('span');
-    var select = el('select', { 'aria-label': FR ? 'Compter les recos de' : 'Count the recos of' });
-    select.appendChild(el('option', { value: '', text: FR ? 'Tous les clubs' : 'All clubs' }));
-    ids.forEach(function (id) {
-      var o = el('option', { value: String(id), text: clubNames[id] });
-      if (id === scoreClub) o.selected = true;
-      select.appendChild(o);
-    });
-    select.addEventListener('change', function () {
-      select.disabled = true;
-      setScoreClub(select.value ? Number(select.value) : null).catch(function (error) { showError(N.friendlyError(error)); });
-    });
-    label.appendChild(select);
-    return label;
   }
   function monthYear(dateText) {
     var d = new Date(String(dateText).slice(0, 10) + 'T12:00:00');
@@ -510,31 +489,10 @@
 
   // ---- Loading and drawing ----
 
-  // "My clubs": which places to show (the database applies the same rules as the home feed).
-  // "All clubs": every place the member can see, as before.
-  async function loadScope() {
-    scopeIds = null;
-    if (scope !== 'my_clubs') return;
-    var result = await client.rpc('reco_scope_venue_ids', { p_scope: 'my_clubs' });
-    if (result.error) throw result.error;
-    scopeIds = {};
-    (result.data || []).forEach(function (row) {
-      var id = typeof row === 'string' ? row : row.reco_scope_venue_ids;
-      scopeIds[id] = true;
-    });
-  }
-
-  function inScope(p) { return scope !== 'my_clubs' || !scopeIds || scopeIds[p.id] || p.id === forcedId; }
-
   async function load() {
     var all = await Promise.all([client.rpc('reco_feed'), loadScores(), loadVenueDetails(), loadTags(), loadPinSettings(), loadVenueClubDinners()]);
     var result = all[0];
     if (result.error) throw result.error;
-    try {
-      await loadScope();
-    } catch (e) {
-      scopeIds = null; // the scope could not be checked: show every reco the member can see
-    }
     var byId = {};
     places = [];
     (result.data || []).forEach(function (row) {
@@ -606,6 +564,7 @@
       p.tags = [];
       p.comments.forEach(function (c) {
         c.tags = t.recos[c.comment_id] || [];
+        c.supportTags = t.supports[c.comment_id] || [];
         c.tags.concat(t.supports[c.comment_id] || []).forEach(function (x) { if (!seen[x]) { seen[x] = true; p.tags.push(x); } });
       });
       p.tags.sort();
@@ -669,6 +628,56 @@
     rerenderCard();
     showStatus(what === 'added' ? 'Your support is added. The score is updated.' : 'Your support is deleted.');
   }
+  // ---- Filters' lists (js/reco-filters.js) ----
+  function filterChanged() {
+    var open = selected && places.find(function (p) { return markers[p.id] === selected; });
+    if (open && filters && !filters.test(open)) closeCards();   // its restaurant is filtered out
+    applyFilter();
+    if (searchInput.value.trim()) showResults();
+  }
+  // every club (later, partner clubs only), by id: The Nines, then Dîner des Ronds
+  function filterClubs() {
+    return Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; })
+      .map(function (id) { return { id: id, name: clubNames[id] }; });
+  }
+  // current members of the member's clubs (their directories), read once
+  function loadClubMembers() {
+    clubMembers = {};
+    return Promise.all(memberClubs.map(function (c) {
+      return client.rpc('directory', { p_club: c.club_id }).then(function (r) {
+        if (r.error) return;
+        (r.data || []).forEach(function (m) { if (!m.former_member && m.profile_id) clubMembers[m.profile_id] = m.display_name || ''; });
+      }, function () {});
+    }));
+  }
+  // "My club members": me first, then the members of my clubs with a reco on the map, A to Z
+  function filterMembers() {
+    var out = {}, me = null;
+    places.forEach(function (p) {
+      p.comments.forEach(function (c) {
+        if (!c.author_id) return;
+        if (c.is_mine) { me = me || { id: c.author_id, name: myName || c.author_label, me: true }; return; }
+        if (clubMembers && clubMembers[c.author_id] !== undefined && !out[c.author_id]) {
+          out[c.author_id] = { id: c.author_id, name: clubMembers[c.author_id] || c.author_label };
+        }
+      });
+    });
+    var list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return collator.compare(a.name, b.name); });
+    return me ? [me].concat(list) : list;
+  }
+  // the 5 tags most used in my clubs: on recos posted from them and on those recos' supports
+  // (counted here from what is loaded; a nightly count only if this ever gets slow)
+  function topClubTags() {
+    var n = {};
+    places.forEach(function (p) {
+      p.comments.forEach(function (c) {
+        if (!isMemberClub(c.club_id)) return;
+        (c.tags || []).concat(c.supportTags || []).forEach(function (t) { n[t] = (n[t] || 0) + 1; });
+      });
+    });
+    return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); }).slice(0, 5);
+  }
+
   // a new score club: new scores, new pins, and the open card shows them
   async function setScoreClub(value) {
     scoreClub = value || null;
@@ -722,7 +731,7 @@
   function shownPlaces() {
     if (mode === 'events') return shownVenues();
     var q = searchInput.value.trim();
-    return places.filter(function (p) { return inScope(p) && passes(p) && (!q || matches(p, q)); });
+    return places.filter(function (p) { return passes(p) && (!q || matches(p, q)); });
   }
 
   // Pins: only the matching recos while a search is typed.
@@ -734,7 +743,6 @@
     searchClear.hidden = !searchInput.value;
     emptyNode.hidden = places.length > 0;
     var filtering = !!(filters && filters.active());
-    scopeEmptyNode.hidden = !(places.length > 0 && !q && !filtering && shown.length === 0);
     if (filterEmptyNode) filterEmptyNode.hidden = !(places.length > 0 && filtering && shown.length === 0);
     countNode.textContent = q || filtering
       ? (shown.length === 1 ? '1 restaurant matches' : shown.length + ' restaurants match')
@@ -874,7 +882,7 @@
     if (!map.hasLayer(marker)) {
       var q = searchInput.value.trim();
       if (q && !matches(place, q)) searchInput.value = '';
-      if (!inScope(place) || (filters && !filters.test(place))) forcedId = id; // outside "My clubs" or the filters: show it anyway
+      if (filters && !filters.test(place)) forcedId = id; // outside the filters: show it anyway
       applyFilter();
     }
     if (fromLink) { focusMarker(marker); return; }
@@ -934,7 +942,7 @@
 
   // ---- Adding a reco ----
 
-  function visibilityChoice() { return VISIBILITY[Number(visibilityInput.value)] || 'everyone'; }
+  function visibilityChoice() { var v = VISIBILITY[Number(visibilityInput.value)]; return v || 'everyone'; }
 
   function updateVisibilityText() {
     visibilityValue.textContent = VISIBILITY_TEXT[visibilityChoice()];
@@ -958,7 +966,7 @@
     addressInput.value = '';
     bodyInput.value = '';
     if (tagsInput) tagsInput.value = '';
-    visibilityInput.value = '0';
+    visibilityInput.value = String(VISIBILITY.indexOf('everyone'));
     updateVisibilityText();
     updateCount();
   }
@@ -1372,7 +1380,6 @@
     });
     searchClear.hidden = !searchInput.value;
     emptyNode.hidden = true;
-    scopeEmptyNode.hidden = true;
     if (filterEmptyNode) filterEmptyNode.hidden = true;
     eventsEmpty.hidden = dinnerVenues.length > 0;
     var q = searchInput.value.trim();
@@ -1599,7 +1606,6 @@
       b.tabIndex = on ? 0 : -1;
     });
     addOpen.hidden = ev || !canAdd;
-    document.getElementById('recos-scope').hidden = ev;   // My clubs / All clubs: Recos only
     var filterButton = document.querySelector('.recos-filter-button');
     if (filterButton) filterButton.hidden = ev;   // the filters: Recos only
     scoresNode.hidden = !ev;
@@ -1658,32 +1664,26 @@
 
     document.getElementById('recos-back').href = BACK_URL;
     userId = access.session && access.session.user && access.session.user.id;
-    scope = window.NinesScope ? window.NinesScope.get(userId) : 'all_clubs';
-    if (window.NinesScope) {
-      window.NinesScope.toggle(document.getElementById('recos-scope'), userId, async function (value) {
-        scope = value;
-        forcedId = null;
-        try {
-          await loadScope();
-        } catch (error) {
-          showError('Could not load the recos. ' + N.friendlyError(error));
-        }
-        closeCards();
-        applyFilter();
-        if (searchInput.value.trim()) showResults();
-      });
-    }
+    myName = access.profile && access.profile.display_name;
     if (window.NinesRecoFilters) {
+      var scoresReady = Promise.resolve();
       filters = window.NinesRecoFilters.create(document.querySelector('.recos-bar'), {
-        places: function () { return places.filter(inScope); },
-        onChange: function () {
+        places: function () { return places; },
+        clubs: filterClubs,
+        members: filterMembers,
+        topTags: topClubTags,
+        afterScores: function (done) { scoresReady.then(done, done); },
+        onChange: function (what) {
           forcedId = null;
-          var open = selected && places.find(function (p) { return markers[p.id] === selected; });
-          if (open && !filters.test(open)) closeCards();   // its restaurant is filtered out
-          applyFilter();
-          if (searchInput.value.trim()) showResults();
+          if (what === 'club') {
+            // "Recos from": the Trend counts that club only (new scores, then the pins and the filter)
+            scoresReady = setScoreClub(filters.club()).catch(function (error) { showError(N.friendlyError(error)); })
+              .then(function () { filterChanged(); });
+          }
+          filterChanged();
         }
       });
+      if (memberClubs.length) loadClubMembers();
       var clearFilters = document.getElementById('recos-filter-clear');
       if (clearFilters) clearFilters.addEventListener('click', function () { filters.clear(); });
     }

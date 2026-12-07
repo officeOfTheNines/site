@@ -60,7 +60,6 @@
         </div>
       </div>
 
-      <div id="recos-scope" class="recos-scope"></div>
 
       <!-- Events mode: the club's dinners, coloured by the chosen score (js/dinner-scores.js) -->
       <div id="events-scores" class="events-scores" role="radiogroup" aria-label="Colour the dinners by" hidden></div>
@@ -77,7 +76,6 @@
         <div id="recos-status" class="message success" role="status" aria-live="polite"></div>
       </div>
       <p id="recos-count" class="visually-hidden" role="status" aria-live="polite"></p>
-      <p id="recos-scope-empty" class="recos-float" hidden>No recos from your clubs yet. Choose All clubs to see more.</p>
       <p id="recos-filter-empty" class="recos-float" hidden>No restaurants match these filters. <button type="button" class="link-button" id="recos-filter-clear">Clear the filters</button></p>
       <p id="recos-empty" class="recos-float" hidden>No recos yet. Press + or long-press the map to add the first one.</p>
 
@@ -123,8 +121,8 @@
 
           <div class="field">
             <label for="reco-visibility">Who can see it</label>
-            <input id="reco-visibility" class="visibility-slider" type="range" min="0" max="2" step="1" value="0" aria-describedby="reco-visibility-value">
-            <div class="visibility-labels" aria-hidden="true"><span>Everyone</span><span>My club</span><span>Only me</span></div>
+            <input id="reco-visibility" class="visibility-slider gold-range" type="range" min="0" max="2" step="1" value="2" aria-describedby="reco-visibility-value">
+            <div class="visibility-labels" aria-hidden="true"><span>Only me</span><span>My club</span><span>Everyone</span></div>
             <p id="reco-visibility-value" class="hint"></p>
           </div>
 
@@ -202,7 +200,6 @@
   <script src="../js/site.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/club-switch.js"></script>
-  <script src="../js/scope.js"></script>
   <script src="../js/season-winners.js"></script>
   <script src="../js/dinner-scores.js"></script>
   <script src="../js/map-tools.js"></script>
