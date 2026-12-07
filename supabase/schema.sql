@@ -3845,4 +3845,27 @@ grant execute on function public.can_see_support_photo(text)    to authenticated
 grant execute on function public.admin_set_reco_settings(numeric, numeric, numeric, numeric, integer, integer, numeric) to authenticated;
 
 
+-- Which clubs have dined at a Recos restaurant: club and month only (see migrations/023_reco_venue_dinners.sql)
+create or replace function public.reco_venue_dinners()
+returns table (venue_id uuid, club_id integer, club_name text, dined_month date)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select e.venue_id, e.club_id, cl.name, date_trunc('month', e.event_date)::date
+  from public.club_events e
+  join public.clubs cl on cl.id = e.club_id
+  where public.has_any_access()
+    and e.venue_id is not null
+    and e.event_date < (now() at time zone cl.timezone)::date
+    and public.can_see_reco_place(e.venue_id)
+  group by 1, 2, 3, 4
+  order by 4 desc;
+$$;
+
+revoke execute on function public.reco_venue_dinners() from public, anon;
+grant execute on function public.reco_venue_dinners() to authenticated;
+
+
 commit;
