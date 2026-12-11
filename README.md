@@ -160,14 +160,16 @@ unchanged.
 - **Places and comments.** `venues` (called `reco_places` before step 9) holds one row per restaurant (name, address, coordinates, an
   optional OpenStreetMap id). `reco_comments` holds the recos: who wrote it, the club they posted as,
   a description of up to 300 characters, and who can see it.
-- **Who can see a reco** (the slider when adding one):
-  - **Everyone** (default): members of every club.
+- **Who can see a reco** (the slider when adding one; see Partner clubs below):
+  - **All visible**: members of every club.
+  - **Partners** (the usual default): members of the club it was posted as and of that club's partner clubs.
   - **My club**: only members of the club it was posted as.
   - **Only me**: only the author. Super admins can also see it, to moderate.
 - **A restaurant appears on someone's map only if they can see at least one of its recos** (or added
   it). Nothing else gives it away: no count, error or "already recommended" warning mentions a
   restaurant they cannot see.
-- **Each line reads** "FirstName L., Club name: description. 17 Nov 2026". Emails and phone numbers are
+- **Each line reads** "Name, Club name: description. 17 Nov 2026". The name is the author's full name for
+  people who share a club with them, otherwise their short name ("James L."). Emails and phone numbers are
   never shown.
 - **Posting.** Members post only as themselves and only as a club they belong to. Members of several
   clubs choose which one ("Post as"; the default is the club of the site they are on). People with no
@@ -184,6 +186,39 @@ unchanged.
 - **Database rules.** New recos go through the function `add_reco()` only; reading goes through
   `reco_feed()` and row-level security. Who added a restaurant (`created_by`) is never readable from
   the site. Visitors who are not signed in get nothing.
+
+#### Partner clubs (step 25)
+
+A club can be **partners** with one or more other clubs. A partnership is symmetric and not transitive: with
+The Nines <-> Dîner des Ronds and The Nines <-> The Wons, a Nines member sees both partners' Partners-level
+recos, but a Wons member never sees a Ronds one (nor its supports, score contribution or dinner lines).
+
+- **Partnerships** live in `club_partnerships` (one row per pair, the lower club id first). Only super admins
+  change them, in the SQL editor; members never read the table. To add one:
+
+  ```sql
+  insert into public.club_partnerships (club_a, club_b, created_by) values (1, 3, 'JB');   -- lower id first
+  ```
+- **Defaults for a new reco**: the person's own default (My profile, "Default for my recos", any level
+  including Only me), else the posting club's (`clubs.default_reco_visibility`, never Only me; Partners for
+  both clubs today). The slider can still be moved on each reco.
+- **Short names** (`profiles.short_name`): saved once, unique across everyone ("James L.", then "James La."
+  for a second James L.). New profiles get one automatically; a renamed person gets a new one unless a super
+  admin set it by hand (`update public.profiles set short_name = '…' where email = '…'`). Members cannot change
+  their own.
+- **Names**: a viewer who shares a club with the person sees the full name on recos and supports; anyone
+  else sees the short name. The name always opens the person's member panel (full card or simplified card,
+  then every reco of theirs the viewer may see).
+- **Scores are per viewer**: the Trend counts only the recos the viewer may see (and the supports on them),
+  and only dinners of the viewer's clubs and partner clubs. Two people can see a different Trend for the
+  same restaurant. Former members' recos and supports still count.
+- **Recos from** (map filters and each card): Everything I can see · My clubs (and each of them, for members
+  of several) · My partner clubs and each partner club (only when the club has partners) · Open to all clubs
+  (All visible recos from any club). The Trend follows the choice.
+- **Members filter**: a tree, club > short names, with tickboxes: me at the top, then my clubs and partner
+  clubs with the members who have a reco or support on the map. Ticking a club ticks all its members.
+- Not in this version: one-way partnerships; partner access to directory, dinners, calendar or photos; a club
+  limit on how widely members post; a partnership admin screen.
 
 #### The Recos page
 
@@ -213,7 +248,8 @@ unchanged.
 - Everything comes from the existing reco tables through `activity_feed(scope, limit, before)`, which runs
   with the member's own rights (row-level security applies) and adds: never your own events; "Only me"
   never shown to others; "My club" only to that club's members. **My clubs** = by members of your clubs;
-  **All clubs** = also "Everyone" recos by members of any club. Edits make no event; deleting removes it.
+  **All clubs** = everything you can see (partner clubs' recos and All visible ones too, since step 25).
+  Edits make no event; deleting removes it.
 - The same toggle filters the Recos map ("All clubs" shows every pin you can see, as before). The choice
   is shared by both pages and remembered per member in the browser; it starts on "My clubs".
 - Stars, price level and photos are not stored yet: the feed returns them as empty, and each card keeps a
@@ -725,7 +761,7 @@ running `007_recos.sql`. Use members of different clubs, one of them not a super
   begin;
   set local role authenticated;
   select set_config('request.jwt.claims', json_build_object('sub', 'LOGIN-ID-OF-A-NINES-ONLY-MEMBER', 'role', 'authenticated')::text, true);
-  select * from public.add_reco(2, 'Test', null, 48.85, 2.35, null, 'test', 'everyone');
+  select * from public.add_reco(2, 'Test', null, 48.85, 2.35, null, 'test', 'partners');
   -- expect: ERROR  You can only post as a club you belong to.
   rollback;
   ```
@@ -737,6 +773,30 @@ running `007_recos.sql`. Use members of different clubs, one of them not a super
 - [ ] **Edit and delete rights.** Only your own lines show **Edit**. Club admins see **Delete** on lines
   posted as their club; super admins on every line.
 - [ ] **Not signed in sees nothing** (see the anon checks below, including `reco_feed`).
+
+#### Step 25: partner clubs
+
+Ran: every rule on a local copy of the database (upgrade from step 24 with old "everyone" recos, the migration
+run twice, then a third club The Wons, partner of The Nines only; viewers: Nines-only, Ronds-only, Wons-only,
+Nines + Ronds, super admin, a former member's recos), and the map and profile pages in Chromium with a fake
+server (English and French, phone). To do: live, after running `025_partner_clubs.sql`.
+
+- [ ] **Nothing changes for today's two clubs.** Every reco a member saw before is still there; old
+  "Everyone" recos now say nothing (Partners is the usual level), "My club" and "Only me" keep their label.
+- [ ] **A Wons member cannot see a Ronds Partners reco**: not on the map, feed, search, supporters, score or
+  "Dîner des Ronds dined here". A Ronds **All visible** reco is seen, under "Open to all clubs".
+- [ ] **A Nines member sees both partners' recos**, and each partner club in "Recos from"; a Ronds member's
+  list has only The Nines as partner.
+- [ ] **Scores**: a "My club" reco of another club no longer raises your Trend (the old leak).
+- [ ] **Names**: a member of another club sees the short name; a member who shares a club sees the full
+  name. Two people called James L. get different short names:
+
+  ```sql
+  select short_name, count(*) from public.profiles group by 1 having count(*) > 1;   -- expect no rows
+  ```
+- [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
+  to "My club's default": it starts on Partners.
+- [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
 
 #### Step 12: Events on the Recos map, current club
 

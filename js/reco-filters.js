@@ -2,14 +2,19 @@
 //   NinesRecoFilters.create(container, options) -> { test(place), active() -> number of choices, clear(), club() }
 //     container  where the "Filters" button goes (the top bar, after the search)
 //     options    { places()   -> the restaurants loaded (for the counts and the tag list)
-//                  clubs()    -> [{ id, name }] every club (later: partner clubs only)
-//                  members()  -> [{ id, name, me }] members of my clubs with a reco on the map, me first
+//                  choices()  -> the "Recos from" list: [{ value, label, sub }] (see fromSelect below)
+//                  inFrom(comment, value) -> true when a reco belongs to that choice
+//                  people()   -> { me: { id, name } | null, clubs: [{ id, name, members: [{ id, name }] }] }:
+//                                my clubs and partner clubs, with the members who have a reco or a support
+//                                on the map (short names), me apart at the top
 //                  topTags()  -> the 5 tags most used by my clubs' members, most used first
-//                  onChange(what) }   what = 'club' when the club changed (new Trend scores), else 'filter'
+//                  onChange(what) }   what = 'club' when "Recos from" changed (new Trend scores), else 'filter'
 // From top to bottom:
-//   Recos from (All clubs | a club): restaurants with a reco posted from that club; the Trend counts that
-//     club only (the page reloads the scores; the cards' own "Recos from" follows). My club members (All
-//     members | me | a member): restaurants that member recommended or supported.
+//   Recos from: Everything I can see | My clubs (and each of them, for members of several) |
+//     My partner clubs (and each partner club) | Open to all clubs. The Trend counts that choice only (the
+//     page reloads the scores; the cards' own "Recos from" follows).
+//   Members: a tree, club > members, with tickboxes; ticking a club ticks its members. Restaurants any
+//     ticked member recommended or supported. A person in two clubs is under both; either box picks them.
 //   Trend: a range from 0 to ∞ (∞ = no upper limit; 100 is never shown). Restaurants without a Trend
 //     pass only while the low end is 0.
 //   Michelin: a range None, Bib Gourmand … 3 stars (the whole range = no filter; Bib … 3★ = any distinction) and a Green Star toggle; a
@@ -28,7 +33,7 @@
 
   var W = fr ? {
     filters: 'Filtres', title: 'Filtrer la carte',
-    from: 'Recos de', allClubs: 'Tous les clubs', who: 'Membres de mes clubs', allMembers: 'Tous les membres', me: ' (moi)',
+    from: 'Recos de', who: 'Membres', me: 'Moi', showMembers: function (n) { return 'Voir les membres (' + n + ')'; },
     trend: 'Cote', michelin: 'Michelin', green: 'Étoile verte', tags: 'Tags', other: 'Autre',
     tagBox: 'Autre tag', tagHint: 'Tapez un tag puis Entrée', addTag: 'Ajouter', removeTag: function (t) { return 'Retirer #' + t; },
     noTags: 'Pas encore de tags.', hideClosed: 'Masquer les fermés',
@@ -40,7 +45,7 @@
     min: 'minimum', max: 'maximum'
   } : {
     filters: 'Filters', title: 'Filter the map',
-    from: 'Recos from', allClubs: 'All clubs', who: 'My club members', allMembers: 'All members', me: ' (me)',
+    from: 'Recos from', who: 'Members', me: 'Me', showMembers: function (n) { return 'Show members (' + n + ')'; },
     trend: 'Trend', michelin: 'Michelin', green: 'Green Star', tags: 'Tags', other: 'Other',
     tagBox: 'Another tag', tagHint: 'Type a tag, then Enter', addTag: 'Add', removeTag: function (t) { return 'Remove #' + t; },
     noTags: 'No tags yet.', hideClosed: 'Hide closed',
@@ -62,7 +67,7 @@
   function starIndex(p) { var i = STARS.indexOf(p.distinction); return i === -1 ? 0 : i; }   // plate, unknown: None
 
   function blank() {
-    return { club: null, member: null, trend: [0, TREND_TOP], stars: [0, STARS.length - 1], green: false, tags: [], hideClosed: false };
+    return { from: '', members: [], trend: [0, TREND_TOP], stars: [0, STARS.length - 1], green: false, tags: [], hideClosed: false };
   }
 
   function create(container, options) {
@@ -71,16 +76,16 @@
     function trendOn() { return state.trend[0] > 0 || state.trend[1] < TREND_TOP; }
     function starsOn() { return state.stars[0] > 0 || state.stars[1] < STARS.length - 1; }
     function active() {
-      return (state.club ? 1 : 0) + (state.member ? 1 : 0) + (trendOn() ? 1 : 0) + (starsOn() || state.green ? 1 : 0) +
+      return (state.from ? 1 : 0) + (state.members.length ? 1 : 0) + (trendOn() ? 1 : 0) + (starsOn() || state.green ? 1 : 0) +
              state.tags.length + (state.hideClosed ? 1 : 0);
     }
 
     function test(p) {
       if (state.hideClosed && p.closed) return false;
       var comments = p.comments || [];
-      if (state.club && !comments.some(function (c) { return c.club_id === state.club; })) return false;
-      if (state.member && !comments.some(function (c) { return c.author_id === state.member; }) &&
-          (p.supporters || []).indexOf(state.member) === -1) return false;
+      if (state.from && !comments.some(function (c) { return options.inFrom(c, state.from); })) return false;
+      if (state.members.length && !comments.some(function (c) { return state.members.indexOf(c.author_id) !== -1; }) &&
+          !(p.supporters || []).some(function (id) { return state.members.indexOf(id) !== -1; })) return false;
       if (trendOn()) {
         var s = typeof p.score === 'number' ? p.score : null;
         if (s === null) { if (state.trend[0] > 0) return false; }
@@ -117,7 +122,7 @@
     function changed(what) { paintButton(); if (options.onChange) options.onChange(what || 'filter'); }
 
     function clear() {
-      var hadClub = !!state.club;
+      var hadClub = !!state.from;
       state = blank();
       changed(hadClub ? 'club' : 'filter');
     }
@@ -135,18 +140,64 @@
       return el('span', { className: 'filter-chip' + (extraClass ? ' ' + extraClass : '') }, [input, el('label', { 'for': id }, parts)]);
     }
 
-    // a select with its label above
-    function picker(labelText, first, items, value, onPick) {
+    // "Recos from", its label above
+    function picker(labelText, choices, value, onPick) {
       var id = nextId('rf');
-      var select = el('select', { id: id });
-      select.appendChild(el('option', { value: '', text: first }));
-      items.forEach(function (x) {
-        var o = el('option', { value: String(x.id), text: x.name });
-        if (x.id === value) o.selected = true;
-        select.appendChild(o);
-      });
+      var select = fromSelect(choices, value);
+      select.id = id;
       select.addEventListener('change', function () { onPick(select.value); });
       return el('div', { className: 'filter-pick' }, [el('label', { 'for': id, text: labelText }), select]);
+    }
+
+    // Members: me, then club > members, each with a tickbox. A club's box is ticked when all its members
+    // are, mixed when some are.
+    function memberTree(people, onPick) {
+      var boxes = [];   // { input, ids }
+      function paint() {
+        boxes.forEach(function (b) {
+          var n = b.ids.filter(function (x) { return state.members.indexOf(x) !== -1; }).length;
+          b.input.checked = n > 0 && n === b.ids.length;
+          b.input.indeterminate = n > 0 && n < b.ids.length;
+        });
+      }
+      function set(ids, on) {
+        ids.forEach(function (x) {
+          var i = state.members.indexOf(x);
+          if (on && i === -1) state.members.push(x);
+          if (!on && i !== -1) state.members.splice(i, 1);
+        });
+        paint();
+        onPick();
+      }
+      function row(text, ids, className) {
+        var id = nextId('rf');
+        var input = el('input', { type: 'checkbox', id: id });
+        input.addEventListener('change', function () { set(ids, input.checked); });
+        boxes.push({ input: input, ids: ids });
+        return el('div', { className: 'tree-row' + (className ? ' ' + className : '') }, [input, el('label', { 'for': id, 'data-no-i18n': true, text: text })]);
+      }
+      var tree = el('div', { className: 'filter-tree' });
+      if (people.me) tree.appendChild(row(W.me + ' (' + people.me.name + ')', [people.me.id], 'tree-me'));
+      people.clubs.forEach(function (club) {
+        if (!club.members.length) return;
+        var ids = club.members.map(function (m) { return m.id; });
+        var head = row(club.name, ids, 'tree-club');
+        var list = el('div', { className: 'tree-members', hidden: true }, club.members.map(function (m) { return row(m.name, [m.id]); }));
+        list.id = nextId('rf-tree');
+        var open = el('button', { type: 'button', className: 'tree-open', 'aria-expanded': 'false', 'aria-controls': list.id,
+                                  'aria-label': W.showMembers(ids.length), title: W.showMembers(ids.length) },
+                      [el('span', { 'aria-hidden': 'true', text: '▸' }), el('span', { className: 'tree-count', text: String(ids.length) })]);
+        open.addEventListener('click', function () {
+          var show = list.hidden;
+          list.hidden = !show;
+          open.setAttribute('aria-expanded', String(show));
+          open.firstChild.textContent = show ? '▾' : '▸';
+        });
+        head.appendChild(open);
+        tree.appendChild(el('div', { className: 'tree-group' }, [head, list]));
+      });
+      paint();
+      return tree;
     }
 
     // two thumbs on one gold track: [low, high] on stops 0 … top
@@ -180,8 +231,8 @@
 
     function openDialog() {
       var all = options.places ? options.places() : [];
-      var clubs = options.clubs ? options.clubs() : [];
-      var members = options.members ? options.members() : [];
+      var choices = options.choices ? options.choices() : [];
+      var people = options.people ? options.people() : { me: null, clubs: [] };
       var top = options.topTags ? options.topTags() : [];
 
       // every tag on the loaded restaurants (the box completes from these), with its number of restaurants
@@ -193,21 +244,21 @@
       function paintShow() { showButton.textContent = W.show(all.filter(test).length); }
       function update(what) { paintShow(); changed(what); }
 
-      // Recos from + My club members, side by side
+      // Recos from
       var pickers = el('div', { className: 'filter-picks' }, [
-        picker(W.from, W.allClubs, clubs, state.club, function (v) {
-          state.club = v ? Number(v) : null;
+        picker(W.from, choices, state.from, function (v) {
+          state.from = v || '';
           update('club');
-          // the Trend counts change with the club: the count on the button follows once they are in
+          // the Trend counts change with the choice: the count on the button follows once they are in
           if (options.afterScores) options.afterScores(paintShow);
-        }),
-        picker(W.who, W.allMembers, members.map(function (m) { return { id: m.id, name: m.name + (m.me ? W.me : '') }; }), state.member, function (v) {
-          state.member = v || null;
-          update();
         })
       ]);
-      if (!members.length) pickers.lastChild.hidden = true;
-      if (clubs.length < 2) pickers.firstChild.hidden = true;
+      if (choices.length < 2) pickers.hidden = true;
+      // Members
+      var hasPeople = !!people.me || people.clubs.some(function (c) { return c.members.length; });
+      var membersGroup = el('fieldset', { className: 'filter-group filter-members', hidden: !hasPeople }, [
+        el('legend', { text: W.who }), memberTree(people, function () { update(); })
+      ]);
 
       // Trend 0 … ∞
       var trendTicks = ['0', '25', '50', '75', W.infinity];
@@ -285,6 +336,7 @@
       var dialog = el('dialog', { className: 'dialog recos-filter-dialog', 'aria-labelledby': 'rf-title', 'data-no-i18n': true }, [
         el('div', { className: 'sheet-head' }, [el('h2', { id: 'rf-title', text: W.title }), closeX]),
         pickers,
+        membersGroup,
         el('fieldset', { className: 'filter-group filter-trend' }, [el('legend', {}, [el('span', { text: W.trend }), trendShown]), trendRange]),
         el('fieldset', { className: 'filter-group filter-michelin' }, [el('legend', {}, [el('span', { text: W.michelin }), starsShown]),
           el('div', { className: 'filter-michelin-row' }, [starsRange, greenButton])]),
@@ -305,13 +357,25 @@
       dialog.addEventListener('cancel', function (e) { e.preventDefault(); done(); });   // Escape
       dialog.addEventListener('click', function (e) { if (e.target === dialog) done(); });   // a tap outside
       dialog.showModal();
-      var first = dialog.querySelector('.filter-pick:not([hidden]) select, input');
+      var first = dialog.querySelector('.filter-picks:not([hidden]) select, input');
       if (first) first.focus();
     }
     button.addEventListener('click', openDialog);
 
-    return { test: test, active: active, clear: clear, club: function () { return state.club; } };
+    return { test: test, active: active, clear: clear, from: function () { return state.from; } };
   }
 
-  window.NinesRecoFilters = { create: create };
+  // The "Recos from" select, shared with the card: choices [{ value, label, sub }] in order; sub = indented
+  // under the line above (one club of a group).
+  function fromSelect(choices, value) {
+    var select = el('select', { 'data-no-i18n': true });
+    choices.forEach(function (x) {
+      var o = el('option', { value: x.value, text: (x.sub ? '\u2003' : '') + x.label });
+      if (x.value === (value || '')) o.selected = true;
+      select.appendChild(o);
+    });
+    return select;
+  }
+
+  window.NinesRecoFilters = { create: create, fromSelect: fromSelect };
 })();

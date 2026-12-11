@@ -12,12 +12,16 @@
 
   var client = N.client;
   var el = N.el;
-  var VISIBILITY = ['me', 'club', 'everyone'];   // the ruler, left to right; Everyone (right) by default
+  // the ruler, left to right (migration 025); it starts on the person's own default, else the posting club's
+  var VISIBILITY = ['me', 'club', 'partners', 'all'];
   var VISIBILITY_TEXT = {
-    everyone: 'Everyone: members of every club can see it.',
+    all: 'All visible: members of every club can see it.',
+    partners: 'Partners: members of the club you post as and of its partner clubs can see it.',
     club: 'My club: only members of the club you post as can see it.',
     me: 'Only me: nobody else can see it.'
   };
+  // the small label on a reco ("Partners", the usual level, has none)
+  var VISIBILITY_LABEL = { me: 'Only me', club: 'My club', all: 'All visible' };
   // Each club's map home: where the map opens and returns to (club switch, Recos <-> Dinners). Read from
   // clubs (map_center_lat, map_center_lng, map_default_zoom, migration 015); these are only used when the
   // database has no value yet (or cannot be read): central London and central Paris.
@@ -96,7 +100,11 @@
   var filters = null;     // club, member, Trend, Michelin, tags, hide closed (js/reco-filters.js)
   var myName = null;
   var myProfileId = null;      // the member's full name (first in "My club members")
-  var clubMembers = null; // profile id -> full name: current members of the member's clubs (directory)
+  var clubPeople = {};     // club id -> [{ id, name }]: members with a reco or support I can see (short names)
+  var visibleClubs = [];   // [{ club_id, name, is_mine }]: my clubs, then my partner clubs (migration 025)
+  var myDefaultVisibility = null;   // the person's own default (profiles), else the club's (clubDefaults)
+  var clubDefaults = {};            // club id -> its default visibility
+  var visibilityTouched = false;    // the slider was moved for this reco: a new "Post as" keeps it
   var focusId = null;     // a place being opened: its pin stays while the map moves there
 
   // Events mode: the current club's dinners instead of the recos (club_dinner_map)
@@ -109,13 +117,13 @@
 
   // Reco scores and pins (migration 021, js/reco-pins.js). Scores are computed by the database on each
   // load (restaurant_scores: recos, supports and dinners recommended afterwards, fading with time);
-  // reco_settings holds the pin rules (floor, spacing, cells, base zoom). scoreClub: count only one club's
-  // recos and dinners, set by "Recos from" in the filters (e.g. a Nines member in Paris picks Dîner des
-  // Ronds); null = every club, each time the map opens (not remembered).
+  // reco_settings holds the pin rules (floor, spacing, cells, base zoom). scoreFrom: count only the
+  // recos and dinners, set by "Recos from" in the filters: '' (everything I can see), 'my_clubs',
+  // 'partner_clubs', 'all' or 'club:<id>'; '' each time the map opens (not remembered).
   var SCORE_CLUB_KEY = 'nines.recos.scoreClub';   // the old remembered choice, cleared
   var pinSettings = { score_floor: 25, pin_spacing_px: 38, cell_px: 150, base_zoom: 12 };
-  var scoreClub = null;
-  var cardClub = null;           // the card's "Recos from" (starts as, and follows, the Filters' one)
+  var scoreFrom = '';
+  var cardFrom = '';             // the card's "Recos from" (starts as, and follows, the Filters' one)
   var clubNames = {};            // club id -> name (from clubs, for the score filter)
   var dinedVenues = {};          // venue id -> true when one of the member's clubs has dined there (gold pins)
   var venueClubDinners = {};     // venue id -> [{ club_id, club_name, dined_month }] any club (migration 023)
@@ -184,9 +192,7 @@
     text.appendChild(el('span', { 'data-no-i18n': true, text: body + ' ' }));
     text.appendChild(el('span', { className: 'reco-date', 'data-no-i18n': true, text: dateFormat.format(new Date(c.created_at)) }));
     li.appendChild(text);
-    if (c.visibility !== 'everyone') {
-      li.appendChild(el('span', { className: 'card-label', text: c.visibility === 'club' ? 'My club' : 'Only me' }));
-    }
+    if (VISIBILITY_LABEL[c.visibility]) li.appendChild(el('span', { className: 'card-label', text: VISIBILITY_LABEL[c.visibility] }));
     if (withActions && (c.is_mine || c.can_delete)) {
       var actions = el('span', { className: 'reco-actions' });
       if (c.is_mine) {
@@ -323,7 +329,7 @@
     var addressNode = place.address ? el('p', { className: 'muted small', 'data-no-i18n': true, text: place.address }) : null;
     if (addressNode) box.appendChild(addressNode);
     box.appendChild(scoreBlock(place));
-    var comments = cardClub ? place.comments.filter(function (c) { return c.club_id === cardClub; }) : place.comments;
+    var comments = cardFrom ? place.comments.filter(function (c) { return inFrom(c, cardFrom); }) : place.comments;
     // Directions (Google Maps, by transport, from where the member is; js/map-tools.js). The phone sheet
     // peeks down to here (.peek-end).
     if (window.NinesMapTools) {
@@ -340,7 +346,7 @@
     if (!place.comments.length) list.appendChild(el('li', { className: 'muted small', text: 'No recos you can see.' }));
     else if (!comments.length) {
       list.appendChild(el('li', { className: 'muted small', 'data-no-i18n': true,
-        text: FR ? 'Aucune reco de ' + clubNames[cardClub] + ' ici.' : 'No ' + clubNames[cardClub] + ' recos here.' }));
+        text: FR ? 'Aucune reco ici pour « ' + fromLabel(cardFrom) + ' ».' : 'No recos here from “' + fromLabel(cardFrom) + '”.' }));
     }
     box.appendChild(list);
     // "N supports" and "Support reco" under each reco (migration 022)
@@ -385,8 +391,8 @@
     var noScore = place.comments.length && place.comments.every(function (c) { return c.visibility === 'me'; })
       ? (FR ? (place.comments.length === 1 ? 'Privé : vous seul voyez cette reco' : 'Privé : vous seul voyez ces recos')
             : (place.comments.length === 1 ? 'Private: only you can see this reco' : 'Private: only you can see these recos'))
-      : cardClub && clubNames[cardClub]
-        ? (FR ? 'Pas encore de reco de ' + clubNames[cardClub] : 'No ' + clubNames[cardClub] + ' recos yet')
+      : cardFrom
+        ? (FR ? 'Pas encore de reco pour « ' + fromLabel(cardFrom) + ' »' : 'No recos yet from “' + fromLabel(cardFrom) + '”')
         : (FR ? 'Pas encore de cote' : 'No Trend yet');
     var HOT_HELP = FR ? 'Plus elle est haute, plus le lieu a la cote : recos et soutiens récents, dîners du club. Ce n’est pas un pourcentage.'
                       : 'The higher, the more it is trending: recent recos, supports and club dinners. Not a percentage.';
@@ -414,46 +420,83 @@
     if (foot.firstChild) box.appendChild(foot);
     return box;
   }
-  // "Recos from: All clubs ▾" on the card: only that club's recos in the list, and that club's Trend for
+  // "Recos from: Everything I can see ▾" on the card: only those recos in the list, and their Trend for
   // this restaurant. It starts as the Filters' "Recos from" and follows it; a choice here changes only the
   // cards (the pins and the filter keep theirs), until the page is reloaded or the filter changes.
   function cardClubPicker() {
-    var ids = Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; });
-    if (ids.length < 2) return el('span');
+    var choices = fromChoices();
+    if (choices.length < 2 || !window.NinesRecoFilters) return el('span');
     var label = el('label', { className: 'reco-score-club' }, [el('span', { text: FR ? 'Recos de : ' : 'Recos from: ' })]);
-    var select = el('select', { 'aria-label': FR ? 'Voir les recos de' : 'Show the recos of' });
-    select.appendChild(el('option', { value: '', text: FR ? 'Tous les clubs' : 'All clubs' }));
-    ids.forEach(function (id) {
-      var o = el('option', { value: String(id), text: clubNames[id] });
-      if (id === cardClub) o.selected = true;
-      select.appendChild(o);
-    });
+    var select = window.NinesRecoFilters.fromSelect(choices, cardFrom);
+    select.setAttribute('aria-label', FR ? 'Voir les recos de' : 'Show the recos of');
     select.addEventListener('change', function () {
       select.disabled = true;
-      setCardClub(select.value ? Number(select.value) : null).catch(function (error) { showError(N.friendlyError(error)); });
+      setCardClub(select.value).catch(function (error) { showError(N.friendlyError(error)); });
     });
     label.appendChild(select);
     return label;
   }
-  // scores by club for the cards: the pins' own (scoreClub) are on the places; any other club is read once
-  var cardScores = {};   // club id -> { venue id -> row }
+  // scores for the cards: the pins' own (scoreFrom) are on the places; any other choice is read once
+  var cardScores = {};   // choice -> { venue id -> row }
   function cardScore(place) {
-    if (cardClub === scoreClub) return place;
-    var row = (cardScores[cardClub] || {})[place.id];
+    if (cardFrom === scoreFrom) return place;
+    var row = (cardScores[cardFrom] || {})[place.id];
     var out = {};
     applyScore(out, row);
     return out;
   }
   async function setCardClub(value) {
-    cardClub = value || null;
-    if (cardClub !== scoreClub && !cardScores[cardClub]) {
-      var r = await client.rpc('restaurant_scores', { p_club: cardClub });
+    cardFrom = value || '';
+    if (cardFrom !== scoreFrom && !cardScores[cardFrom]) {
+      var r = await client.rpc('restaurant_scores', scopeParams(cardFrom));
       if (r.error) throw r.error;
       var byId = {};
       (r.data || []).forEach(function (row) { byId[row.venue_id] = row; });
-      cardScores[cardClub] = byId;
+      cardScores[cardFrom] = byId;
     }
     rerenderCard();
+  }
+
+  // ---- "Recos from" choices (migration 025) ----
+  // '' everything I can see | 'my_clubs' | 'partner_clubs' | 'all' (recos open to all clubs) | 'club:<id>'
+  function partnerClubs() { return visibleClubs.filter(function (c) { return !c.is_mine; }); }
+  function myClubList() { return visibleClubs.filter(function (c) { return c.is_mine; }); }
+  function fromChoices() {
+    var out = [{ value: '', label: FR ? 'Tout ce que je peux voir' : 'Everything I can see' }];
+    var mine = myClubList(), partners = partnerClubs();
+    out.push({ value: 'my_clubs', label: FR ? 'Mes clubs' : 'My clubs' });
+    if (mine.length > 1) mine.forEach(function (c) { out.push({ value: 'club:' + c.club_id, label: c.name, sub: true }); });
+    if (partners.length) {
+      out.push({ value: 'partner_clubs', label: FR ? 'Mes clubs partenaires' : 'My partner clubs' });
+      partners.forEach(function (c) { out.push({ value: 'club:' + c.club_id, label: c.name, sub: true }); });
+    }
+    out.push({ value: 'all', label: FR ? 'Ouvertes à tous les clubs' : 'Open to all clubs' });
+    return out;
+  }
+  function fromLabel(value) {
+    var hit = fromChoices().filter(function (x) { return x.value === value; })[0];
+    return hit ? hit.label : '';
+  }
+  function fromClubId(value) { var m = /^club:([0-9]+)$/.exec(value || ''); return m ? Number(m[1]) : null; }
+  function inFrom(c, value) {
+    if (!value) return true;
+    if (value === 'my_clubs') return isMemberClub(c.club_id);
+    if (value === 'partner_clubs') return partnerClubs().some(function (x) { return x.club_id === c.club_id; });
+    if (value === 'all') return c.visibility === 'all';
+    return c.club_id === fromClubId(value);
+  }
+  function scopeParams(value) {
+    var club = fromClubId(value);
+    if (club) return { p_club: club, p_scope: 'visible' };
+    return { p_club: null, p_scope: value || 'visible' };
+  }
+  async function loadVisibleClubs() {
+    var r = await client.rpc('my_visible_clubs');
+    if (!r.error && r.data && r.data.length) {
+      visibleClubs = r.data;
+    } else {   // before migration 025: my own clubs
+      visibleClubs = memberClubs.map(function (c) { return { club_id: c.club_id, name: c.name, is_mine: true }; });
+    }
   }
   function monthYear(dateText) {
     var d = new Date(String(dateText).slice(0, 10) + 'T12:00:00');
@@ -461,7 +504,9 @@
   }
   // dinners that count in the score (a member recommended the place after the dinner): first in the list
   function countedDinners(place, list) {
-    client.rpc('restaurant_counted_dinners', { p_venue: place.id, p_club: cardClub }).then(function (r) {
+    var params = scopeParams(cardFrom);
+    params.p_venue = place.id;
+    client.rpc('restaurant_counted_dinners', params).then(function (r) {
       if (r.error || !r.data || !r.data.length) return;
       var first = list.firstChild;
       r.data.forEach(function (d) {
@@ -581,7 +626,7 @@
 
   // ---- Scores, restaurant details, tags (each one optional: the map still works without it) ----
   async function loadScores() {
-    var r = await client.rpc('restaurant_scores', { p_club: scoreClub });
+    var r = await client.rpc('restaurant_scores', scopeParams(scoreFrom));
     var byId = {};
     if (!r.error) (r.data || []).forEach(function (row) { byId[row.venue_id] = row; });
     return byId;
@@ -681,7 +726,7 @@
   // a support was added or deleted: new scores straight away, the pin and the open card follow
   async function supportChanged(what) {
     cardScores = {};
-    if (cardClub !== scoreClub) await setCardClub(cardClub).catch(function () {});
+    if (cardFrom !== scoreFrom) await setCardClub(cardFrom).catch(function () {});
     var got = await Promise.all([loadScores(), loadTags(), loadSupporters()]);
     var scores = got[0];
     applyTags(got[1]);
@@ -698,35 +743,35 @@
     applyFilter();
     if (searchInput.value.trim()) showResults();
   }
-  // every club (later, partner clubs only), by id: The Nines, then Dîner des Ronds
-  function filterClubs() {
-    return Object.keys(clubNames).map(Number).sort(function (a, b) { return a - b; })
-      .map(function (id) { return { id: id, name: clubNames[id] }; });
-  }
-  // current members of the member's clubs (their directories), read once
-  function loadClubMembers() {
-    clubMembers = {};
-    return Promise.all(memberClubs.map(function (c) {
-      return client.rpc('directory', { p_club: c.club_id }).then(function (r) {
+  // the members of my clubs and partner clubs who have a reco or a support I can see (club_reco_people,
+  // migration 025: short names only), read once
+  function loadClubPeople() {
+    clubPeople = {};
+    return Promise.all(visibleClubs.map(function (c) {
+      return client.rpc('club_reco_people', { p_club: c.club_id }).then(function (r) {
         if (r.error) return;
-        (r.data || []).forEach(function (m) { if (!m.former_member && m.profile_id) clubMembers[m.profile_id] = m.display_name || ''; });
+        clubPeople[c.club_id] = (r.data || []).map(function (m) { return { id: m.profile_id, name: m.short_name }; });
       }, function () {});
     }));
   }
-  // "My club members": me first, then the members of my clubs with a reco or a support on the map, A to Z
-  function filterMembers() {
-    var out = {}, me = null;
-    function add(id, label, mine) {
-      if (!id) return;
-      if (mine || id === myProfileId) { me = me || { id: id, name: myName || label, me: true }; return; }
-      if (clubMembers && clubMembers[id] !== undefined && !out[id]) out[id] = { id: id, name: clubMembers[id] || label };
-    }
+  // Members tree: me at the top, then each club (mine first, then partners) > its members, A to Z;
+  // only people with a reco or a support on the map now
+  function filterPeople() {
+    var onMap = {}, me = null;
     places.forEach(function (p) {
-      p.comments.forEach(function (c) { add(c.author_id, c.author_label, c.is_mine); });
-      (p.supporters || []).forEach(function (id) { add(id, ''); });
+      p.comments.forEach(function (c) {
+        if (c.author_id) onMap[c.author_id] = true;
+        if (c.is_mine && c.author_id) me = me || { id: c.author_id, name: myName || c.author_label };
+      });
+      (p.supporters || []).forEach(function (id) { onMap[id] = true; });
     });
-    var list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return collator.compare(a.name, b.name); });
-    return me ? [me].concat(list) : list;
+    if (!me && myProfileId && onMap[myProfileId]) me = { id: myProfileId, name: myName || '' };
+    var clubs = visibleClubs.map(function (c) {
+      var members = (clubPeople[c.club_id] || []).filter(function (m) { return onMap[m.id] && (!me || m.id !== me.id); })
+        .sort(function (a, b) { return collator.compare(a.name, b.name); });
+      return { id: c.club_id, name: c.name, members: members };
+    });
+    return { me: me, clubs: clubs };
   }
   // the 5 tags most used in my clubs: on recos posted from them and on those recos' supports
   // (counted here from what is loaded; a nightly count only if this ever gets slow)
@@ -741,10 +786,10 @@
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); }).slice(0, 5);
   }
 
-  // a new score club: new scores, new pins, and the open card shows them
+  // a new "Recos from": new scores, new pins, and the open card shows them
   async function setScoreClub(value) {
-    scoreClub = value || null;
-    cardClub = scoreClub;   // the card follows the Filters' "Recos from"
+    scoreFrom = value || '';
+    cardFrom = scoreFrom;   // the card follows the Filters' "Recos from"
     cardScores = {};
     var scores = await loadScores();
     places.forEach(function (p) { applyScore(p, scores[p.id]); if (markers[p.id]) setPinIcon(p); });
@@ -1007,7 +1052,28 @@
 
   // ---- Adding a reco ----
 
-  function visibilityChoice() { var v = VISIBILITY[Number(visibilityInput.value)]; return v || 'everyone'; }
+  function visibilityChoice() { var v = VISIBILITY[Number(visibilityInput.value)]; return v || 'partners'; }
+  // the person's own default, else the posting club's, else Partners
+  function defaultVisibility() {
+    var club = Number(postAs.value) || (homeClub && homeClub.id);
+    var v = myDefaultVisibility || clubDefaults[club] || 'partners';
+    return VISIBILITY.indexOf(v) === -1 ? 'partners' : v;
+  }
+  function setDefaultVisibility() {
+    visibilityInput.value = String(VISIBILITY.indexOf(defaultVisibility()));
+    visibilityTouched = false;
+    updateVisibilityText();
+  }
+  // the defaults (migration 025; before it, Partners), read once
+  async function loadVisibilityDefaults() {
+    var got = await Promise.all([
+      myProfileId ? client.from('profiles').select('default_reco_visibility').eq('id', myProfileId).maybeSingle() : Promise.resolve({}),
+      client.from('clubs').select('id, default_reco_visibility')
+    ]).catch(function () { return [{}, {}]; });
+    if (got[0] && got[0].data) myDefaultVisibility = got[0].data.default_reco_visibility || null;
+    if (got[1] && !got[1].error) (got[1].data || []).forEach(function (c) { clubDefaults[c.id] = c.default_reco_visibility; });
+    if (!visibilityTouched && addPanel.hidden) setDefaultVisibility();
+  }
 
   function updateVisibilityText() {
     visibilityValue.textContent = VISIBILITY_TEXT[visibilityChoice()];
@@ -1031,8 +1097,7 @@
     addressInput.value = '';
     bodyInput.value = '';
     if (tagsInput) tagsInput.value = '';
-    visibilityInput.value = String(VISIBILITY.indexOf('everyone'));
-    updateVisibilityText();
+    setDefaultVisibility();
     updateCount();
   }
 
@@ -1292,7 +1357,8 @@
   }
   nameInput.addEventListener('input', function () { clearDuplicate(); nameHint.textContent = ''; });
 
-  visibilityInput.addEventListener('input', updateVisibilityText);
+  visibilityInput.addEventListener('input', function () { visibilityTouched = true; updateVisibilityText(); });
+  postAs.addEventListener('change', function () { if (!visibilityTouched) setDefaultVisibility(); });
   bodyInput.addEventListener('input', updateCount);
 
   // Before adding: a matching restaurant the member can already see? Then their reco joins it.
@@ -1731,25 +1797,27 @@
     userId = access.session && access.session.user && access.session.user.id;
     myName = access.profile && access.profile.display_name;
     myProfileId = access.profile && access.profile.id;
+    loadVisibilityDefaults();
     if (window.NinesRecoFilters) {
       var scoresReady = Promise.resolve();
       filters = window.NinesRecoFilters.create(document.querySelector('.recos-bar'), {
         places: function () { return places; },
-        clubs: filterClubs,
-        members: filterMembers,
+        choices: fromChoices,
+        inFrom: inFrom,
+        people: filterPeople,
         topTags: topClubTags,
         afterScores: function (done) { scoresReady.then(done, done); },
         onChange: function (what) {
           forcedId = null;
           if (what === 'club') {
             // "Recos from": the Trend counts that club only (new scores, then the pins and the filter)
-            scoresReady = setScoreClub(filters.club()).catch(function (error) { showError(N.friendlyError(error)); })
+            scoresReady = setScoreClub(filters.from()).catch(function (error) { showError(N.friendlyError(error)); })
               .then(function () { filterChanged(); });
           }
           filterChanged();
         }
       });
-      if (memberClubs.length) loadClubMembers();
+      loadVisibleClubs().then(loadClubPeople);
       var clearFilters = document.getElementById('recos-filter-clear');
       if (clearFilters) clearFilters.addEventListener('click', function () { filters.clear(); });
     }

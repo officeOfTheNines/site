@@ -1558,8 +1558,20 @@ body.has-member-sheet { overflow: hidden; }
 .filter-chip input:focus-visible + label { outline: 2px solid var(--brass); outline-offset: 2px; }
 .chip-count { font-size: 0.8em; opacity: 0.75; }
 /* Recos from / My club members, side by side (stacked on narrow phones) */
-.filter-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
-@media (max-width: 400px) { .filter-picks { grid-template-columns: 1fr; } }
+.filter-picks { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
+.filter-picks[hidden], .filter-members[hidden] { display: none; }
+/* Members: club > members, with tickboxes */
+.filter-tree { max-height: 40vh; overflow: auto; }
+.tree-row { display: flex; align-items: center; gap: 10px; min-height: var(--touch); }
+.tree-row input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brass); }
+.tree-row label { flex: 1 1 auto; min-width: 0; margin: 0; font-weight: 400; cursor: pointer; }
+.tree-club label, .tree-me label { font-weight: 600; }
+.tree-members { padding-left: 30px; }
+.tree-members[hidden] { display: none; }
+.tree-open { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch); min-width: var(--touch); justify-content: center;
+  padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.tree-open:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.tree-count { font-variant-numeric: tabular-nums; }
 .filter-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .filter-pick[hidden] { display: none; }
 .filter-pick label { font-weight: 500; }
