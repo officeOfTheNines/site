@@ -824,7 +824,7 @@ body.recos-page main { max-width: none; padding: 0; }
   }
 }
 
-/* ---------- My clubs | All clubs (home feed and Recos map) ---------- */
+/* ---------- The home feed's views (segmented control) ---------- */
 .scope-toggle {
   display: inline-flex; padding: 3px; gap: 3px;
   background: var(--page); border: 1px solid var(--border); border-radius: 999px;
@@ -841,21 +841,33 @@ body.recos-page main { max-width: none; padding: 0; }
 /* ---------- Home sections: recent activity, my activity ---------- */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .section-head h2 { margin: 0; }
-.activity-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.activity-card {
-  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; min-height: var(--touch);
-  background: var(--page); border: 1px solid var(--border); border-radius: var(--radius);
-  color: var(--text); text-decoration: none;
+.activity-list { list-style: none; margin: 0 0 12px; padding: 0; }
+/* flat items: no box each, a hairline between them (step 27) */
+.feed-caption { margin: -4px 0 8px; font-size: 0.9rem; }
+.feed-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--border); }
+.feed-item-mine { padding: 12px 0; }
+.feed-avatar {
+  flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(200, 163, 95, 0.16); color: var(--brass); font-weight: 600; font-size: 0.875rem; letter-spacing: 0.02em;
 }
-.activity-card:hover { border-color: var(--brass); }
-.activity-card:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
-.activity-thumb { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 8px; background: var(--panel) center / cover no-repeat; }
-.activity-body { min-width: 0; flex: 1; }
-.activity-line { margin: 0; overflow-wrap: anywhere; }
+.feed-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.feed-avatar.has-photo { color: transparent; }
+.feed-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.feed-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.feed-club {
+  font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+}
+.feed-count { margin-left: auto; }
+.feed-count .reco-count { font-size: 0.8rem; color: var(--muted); font-weight: 500; min-height: 0; }
+.feed-link { display: block; color: var(--text); text-decoration: none; border-radius: 6px; }
+.feed-link:hover .feed-line strong { text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 3px; }
+.feed-link:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.feed-line { margin: 0; overflow-wrap: anywhere; }
 .activity-author { font-weight: 600; }
-.activity-meta { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.activity-meta { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 0 6px; }
 .activity-meta > * + *::before { content: "·"; margin-right: 6px; }
-.activity-snippet { margin: 6px 0 0; color: var(--text); opacity: 0.9; overflow-wrap: anywhere; }
+.activity-snippet { margin: 6px 0 0; color: var(--text); opacity: 0.9; overflow-wrap: anywhere; font-size: 0.95rem; line-height: 1.45; }
 .small-loading { padding: 8px 0; }
 
 /* ---------- Next dinner panel (member home) and the dinners admin page ---------- */
@@ -1412,8 +1424,6 @@ body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map
   padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
   text-decoration: underline; text-decoration-color: rgba(200, 163, 95, 0.6); text-underline-offset: 3px;
 }
-.activity-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 6px 12px 0; }
-.activity-club { font-size: 0.85rem; }
 .following-tag { color: var(--brass); border-color: var(--brass); }
 /* the panel: bottom sheet on phones, side panel on computers */
 .member-sheet-backdrop { position: fixed; inset: 0; z-index: 1190; background: rgba(0, 0, 0, 0.45); }
@@ -1444,11 +1454,13 @@ body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map
 .member-reco-body { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-reco-map { display: inline-block; margin-top: 4px; padding: 6px 0; color: var(--brass); font-size: 0.85rem; }
 body.has-member-sheet { overflow: hidden; }
-/* the home feed's three options (My clubs | All clubs | Following) fit a 320 px phone */
+/* the home feed's four options ([club] | Partners | All | Following) fit a 320 px phone */
 #activity-scope { max-width: 100%; }
 #activity-scope .scope-toggle { max-width: 100%; }
 @media (max-width: 400px) {
-  #activity-scope .scope-option { padding-left: 10px; padding-right: 10px; font-size: 0.875rem; }
+  #activity-scope { width: 100%; }
+  #activity-scope .scope-toggle { display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; border-radius: 24px; }
+  #activity-scope .scope-option { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; font-size: 0.875rem; }
 }
 /* in the member panel the card sits on the sheet itself: no frame of its own (the × stays at the top right) */
 .member-sheet .member-card { background: none; border: 0; border-radius: 0; padding: 4px 0 0; box-shadow: none; }
