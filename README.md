@@ -18,7 +18,7 @@ database password anywhere in this repo.
 | --- | --- |
 | `index.html` | Public placeholder home: logo, one line about the club, link to the map, "Member area". |
 | `login.html` | Sign in with Google, email and password (sign in, create account, forgot password), or an emailed sign-in link. |
-| `members/index.html` | Member home: "Welcome, name", role, a prompt to complete your profile, **Recent activity** (recos and comments from your clubs, with the My clubs / All clubs toggle), **My activity**, links. |
+| `members/index.html` | Member home: "Welcome, name", role, a prompt to complete your profile, **Recent activity** (recos and comments, in four views: your current club, Partners, All, Following), **My activity**, links. |
 | `members/directory.html` | All listed members as cards (photo, name, bio, and email/phone only if they chose to show them), with search by name. |
 | `members/profile.html` | Edit your own profile. Admins open it as `profile.html?profile=<id>` to edit anyone's, with extra "Listed" and "Foreign member" settings. |
 | `members/recos.html` | **Recos**: restaurants members recommend, on a full-screen map shared across clubs. Search by name, add a reco (+ or a long-press on the map), edit or delete your own. Separate from the club's dinner map. |
@@ -39,7 +39,7 @@ database password anywhere in this repo.
 | `js/dinner-scores.js` | Dinner pins (with the season-winner ring and badge), colour tiers and score buttons, ported from the club dinner maps, for the Dinners view. |
 | `js/season-winners.js` | The season-winner rule (highest score of each season in one category, ties included), with no dependencies so any map can use it. |
 | `js/dinner.js`, `js/dinners.js` | The "Next dinner" panel on the member home, and the Dinners admin page. |
-| `js/activity.js`, `js/scope.js` | The home page's activity sections, and the "My clubs / All clubs" choice shared by the home page and the Recos map (remembered per member in the browser). |
+| `js/activity.js` | The home page's activity sections: Recent activity with its four views ([current club], Partners, All, Following; remembered per member in the browser), and My activity. |
 | `js/login.js`, `js/members.js`, `js/directory.js`, `js/profile.js`, `js/admin.js`, `js/recos.js` | Page scripts. |
 | `css/style.css` | Dark green and brass styles. |
 | `supabase/schema.sql` | The complete current schema for a new project (all clubs): tables, security rules, functions, the headshots storage bucket, the clubs and the first admins. |
@@ -239,21 +239,28 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   explicitly. "Find me" stays in the right-hand column, moved up into the freed space. Desktop and tablet keep
   the + / − buttons.
 
-#### Recent activity and the My clubs / All clubs toggle (step 9)
+#### Recent activity (step 9; flat, four views since step 27)
 
 - The member home shows **Recent activity**: new recos ("added") and new comments on existing ones
-  ("commented on"), newest first, 20 at a time with "Load more". Each card shows "First L., Club", the
-  restaurant, its postcode or area, the comment cut to about 140 characters and how long ago; tapping it
-  opens that reco on the map. Below it, **My activity** lists the member's own recos and comments.
-- Everything comes from the existing reco tables through `activity_feed(scope, limit, before)`, which runs
-  with the member's own rights (row-level security applies) and adds: never your own events; "Only me"
-  never shown to others; "My club" only to that club's members. **My clubs** = by members of your clubs;
-  **All clubs** = everything you can see (partner clubs' recos and All visible ones too, since step 25).
-  Edits make no event; deleting removes it.
-- The same toggle filters the Recos map ("All clubs" shows every pin you can see, as before). The choice
-  is shared by both pages and remembered per member in the browser; it starts on "My clubs".
-- Stars, price level and photos are not stored yet: the feed returns them as empty, and each card keeps a
-  hidden thumbnail slot for later.
+  ("commented on"), newest first, 20 at a time with "Load more". Below it, **My activity** lists the
+  member's own recos and comments.
+- **Flat list**, a hairline between items (no box each). Each item: a round **avatar**, then the member's
+  name (opens their reco panel), a small **club tag** (Partners, All and Following only: in the club view
+  every item is that club's) and their reco count; "added **Restaurant** ★★" with the postcode and date in
+  muted text; the description cut to about 140 characters. Tapping the restaurant line opens that reco on
+  the map. The avatar is the member's **photo** when the viewer shares a club with them (the full member
+  card's rule: `has_full_view`); otherwise their **initials**, partner-club members included, since those
+  viewers only ever get the blurred copy.
+- **Four views**, with a one-line caption under the title saying what each shows:
+  - **[current club]** (e.g. "The Nines"): recos by members of the current club (the club switch).
+  - **Partners**: recos posted from the clubs that partner with the current club, at Partners or All
+    visible level. Hidden when the current club has no partners.
+  - **All**: All visible recos, from any club.
+  - **Following**: members you follow, from any club you can see.
+  The choice is remembered per member in the browser (the old My clubs / All clubs choice carries over).
+- Everything comes from `activity_feed(scope, limit, before, club)` and `club_partners(club)`. The feed runs
+  with the member's own rights and adds: never your own events; "Only me" never shown to others; "My club"
+  only to that club's members. Edits make no event; deleting removes it.
 
 #### Venues and club events (step 9, ready for the dinner maps)
 
@@ -821,6 +828,21 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 27: the home feed, flat, with four views
+
+Ran: on a local copy of the database (three clubs, The WONs partner of The Nines only; viewers in one club,
+in two, and a partner-club member) and the home page in Chromium with a fake server (English and French,
+desktop, 375 and 320 px). To do: live, after running `027_feed_scopes.sql`.
+
+- [ ] **Flat**: no box per item, a hairline between them; avatar, name, club tag, count; "added ..." line.
+- [ ] **Options**: The Nines shows "The Nines · Partners · All · Following"; switching to The WONs renames
+  the first option. Each view has its caption.
+- [ ] **Partners**: on The WONs it shows Nines recos only (never Ronds); on Les Ronds, Nines recos only.
+  "My club" recos never appear there.
+- [ ] **All**: only recos at All visible level, from any club.
+- [ ] **Photos**: a member who shares a club with you shows their photo; a partner-club member shows initials.
+- [ ] **Phones**: the four options fit at 320 px (two rows if needed) without sideways scrolling.
 
 #### Step 26: extra dinner ratings and each club's Overall
 
