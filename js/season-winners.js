@@ -3,7 +3,8 @@
 //
 //   NinesSeasonWinners.overall(plate, bottles, atmosphere)
 //       0.5 x plate + 0.25 x bottles + 0.25 x atmosphere (= (2 x plate + bottles + atmosphere) / 4, as on the
-//       public map); null unless all three are numbers.
+//       public map); null unless all three are numbers. Only for the public maps: the members site uses the
+//       Overall the database returns (each club's own weights, migration 026).
 //   NinesSeasonWinners.winners(rows, opts) -> { row id: true } for the winners
 //       Within each club and each season, the row(s) with the highest score win; tied rows all win; rows
 //       without a score cannot win. opts tells it how to read a row:
