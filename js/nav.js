@@ -16,9 +16,9 @@
   // Admins only, under "Admin" (a small menu). The public dinner maps are listed here for now.
   var ADMIN_LINKS = [
     { key: 'dinners', label: 'Manage dinners', href: 'dinners.html' },
-    { key: 'admin', label: 'Manage members', href: 'admin.html' },
-    { key: 'map', label: 'Public map', href: (window.NINES_CLUB && window.NINES_CLUB.MAP_URL) || 'https://map.thenines.club', external: true }
-  ];
+    { key: 'admin', label: 'Manage members', href: 'admin.html' }
+  ].concat(window.NINES_CLUB && !window.NINES_CLUB.MAP_URL ? [] :   // a club without a public map: no link
+    [{ key: 'map', label: 'Public map', href: (window.NINES_CLUB && window.NINES_CLUB.MAP_URL) || 'https://map.thenines.club', external: true }]);
 
   // Pages where the links make sense: a member who is allowed in, or an admin-only page turning a member away.
   var LINK_STATES = 'ready not-admin not-found no-card';
