@@ -432,7 +432,7 @@
     'Manage dinners': 'Gérer les dîners',
     'Manage members': 'Gérer les membres',
     'Follow': 'Suivre',
-    'Following': 'Abonné',
+    'Following': 'Suivi',
     'No recos yet': 'Pas encore de reco',
     'See on map': 'Voir sur la carte',
     'This member is not available.': 'Ce membre n’est pas disponible.',

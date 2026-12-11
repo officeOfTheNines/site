@@ -147,7 +147,7 @@
     { key: 'club', scope: 'my_clubs' },
     { key: 'partners', scope: 'partner_clubs', label: 'Partners' },
     { key: 'all', scope: 'all', label: 'All' },
-    { key: 'following', scope: 'following', label: fr ? 'Abonnements' : 'Following', own: true }
+    { key: 'following', scope: 'following', label: fr ? 'Suivis' : 'Following', own: true }
   ];
   function viewKey(userId) { return 'nines.feed.' + (userId || 'anyone'); }
   function readView(userId) {
