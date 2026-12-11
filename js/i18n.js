@@ -317,6 +317,13 @@
     'Everyone: members of every club can see it.': 'Tout le monde : les membres de tous les clubs peuvent la voir.',
     'My club: only members of the club you post as can see it.': 'Mon club : seuls les membres du club au nom duquel vous publiez peuvent la voir.',
     'Only me: nobody else can see it.': 'Moi seulement : personne d’autre ne peut la voir.',
+    'Partners': 'Partenaires',
+    'All visible': 'Visible par tous',
+    'Partners: members of the club you post as and of its partner clubs can see it.': 'Partenaires : les membres du club au nom duquel vous publiez et de ses clubs partenaires peuvent la voir.',
+    'All visible: members of every club can see it.': 'Visible par tous : les membres de tous les clubs peuvent la voir.',
+    'Default for my recos': 'Par défaut pour mes recos',
+    'My club’s default': 'Celui de mon club',
+    'Where the “Who can see it” ruler starts when you add a reco. You can still change it on each reco.': 'Là où commence la règle « Qui peut la voir » quand vous ajoutez une reco. Vous pouvez toujours la changer pour chaque reco.',
     'Post as': 'Publier au nom de',
     'Already recommended': 'Déjà recommandé',
     'Your reco will be added to this restaurant.': 'Votre reco sera ajoutée à ce restaurant.',
@@ -555,6 +562,7 @@
     'You need a member profile to add a reco.': 'Il faut un profil de membre pour ajouter une reco.',
     'You can only post as a club you belong to.': 'Vous ne pouvez publier qu’au nom d’un club dont vous êtes membre.',
     'Visibility must be everyone, club or me.': 'La visibilité doit être : tout le monde, mon club ou moi seulement.',
+    'Visibility must be me, club, partners or all.': 'La visibilité doit être : moi seulement, mon club, partenaires ou visible par tous.',
     'The location is missing or not valid.': 'L’emplacement manque ou n’est pas valide.',
 
     // messages the database sends

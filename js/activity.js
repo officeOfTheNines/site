@@ -48,9 +48,9 @@
     [ev.area, price(ev.price_level)].filter(Boolean).forEach(function (part) {
       meta.appendChild(el('span', { 'data-no-i18n': true, text: part }));
     });
-    if (mine && ev.visibility && ev.visibility !== 'everyone') {
-      meta.appendChild(el('span', { text: ev.visibility === 'club' ? 'My club' : 'Only me' }));
-    }
+    // the reco's level when it is not the usual Partners (migration 025)
+    var level = { me: 'Only me', club: 'My club', all: 'All visible' }[ev.visibility];
+    if (mine && level) meta.appendChild(el('span', { text: level }));
     meta.appendChild(el('time', { datetime: ev.created_at, title: dayMonthYear.format(new Date(ev.created_at)), text: ago(ev.created_at) }));
 
     // thumbnail slot, kept for photos: hidden while there is no image

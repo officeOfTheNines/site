@@ -121,8 +121,8 @@
 
           <div class="field">
             <label for="reco-visibility">Who can see it</label>
-            <input id="reco-visibility" class="visibility-slider gold-range" type="range" min="0" max="2" step="1" value="2" aria-describedby="reco-visibility-value">
-            <div class="visibility-labels" aria-hidden="true"><span>Only me</span><span>My club</span><span>Everyone</span></div>
+            <input id="reco-visibility" class="visibility-slider gold-range" type="range" min="0" max="3" step="1" value="2" aria-describedby="reco-visibility-value">
+            <div class="visibility-labels" aria-hidden="true"><span>Only me</span><span>My club</span><span>Partners</span><span>All visible</span></div>
             <p id="reco-visibility-value" class="hint"></p>
           </div>
 
@@ -162,7 +162,8 @@
         <div class="field">
           <label for="edit-visibility">Who can see it</label>
           <select id="edit-visibility">
-            <option value="everyone">Everyone</option>
+            <option value="all">All visible</option>
+            <option value="partners">Partners</option>
             <option value="club">My club</option>
             <option value="me">Only me</option>
           </select>

@@ -232,6 +232,26 @@ as $$
   where p.id = p_profile;
 $$;
 
+-- The map's Members filter: the current listed members of one of my clubs or partner clubs who have a reco
+-- (or a support on a reco) that I may see. Ids and short names only: no full names, photos or contacts.
+create or replace function public.club_reco_people(p_club integer)
+returns table (profile_id uuid, short_name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.short_name
+  from public.profiles p
+  where public.is_visible_club(p_club)
+    and public.is_current_member_profile_listed(p_club, p.id)
+    and (exists (select 1 from public.reco_comments c
+                 where c.profile_id = p.id and public.can_see_reco_comment(c.visibility, c.club_id, c.profile_id))
+         or exists (select 1 from public.reco_supports s join public.reco_comments c on c.id = s.reco_id
+                    where s.profile_id = p.id and public.can_see_reco_comment(c.visibility, c.club_id, c.profile_id)))
+  order by lower(p.short_name);
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 3. Visibility: four values; existing 'everyone' becomes 'partners'; Nines <-> Ronds partners
 -- ---------------------------------------------------------------------------
@@ -795,6 +815,7 @@ revoke execute on function public.make_short_name(text, uuid)      from public, 
 revoke execute on function public.profiles_short_name()            from public, anon, authenticated;
 revoke execute on function public.person_label(uuid)               from public, anon, authenticated;
 revoke execute on function public.reco_in_scope(text, integer, integer, text) from public, anon;
+revoke execute on function public.club_reco_people(integer)       from public, anon;
 revoke execute on function public.restaurant_scores(integer, text) from public, anon;
 revoke execute on function public.restaurant_counted_dinners(uuid, integer, text) from public, anon;
 grant execute on function public.in_club(integer)                  to authenticated;
@@ -802,6 +823,7 @@ grant execute on function public.is_partner_member(integer)        to authentica
 grant execute on function public.is_visible_club(integer)          to authenticated;
 grant execute on function public.my_visible_clubs()                to authenticated;
 grant execute on function public.reco_in_scope(text, integer, integer, text) to authenticated;
+grant execute on function public.club_reco_people(integer)        to authenticated;
 grant execute on function public.restaurant_scores(integer, text)  to authenticated;
 grant execute on function public.restaurant_counted_dinners(uuid, integer, text) to authenticated;
 revoke all on table public.restaurant_scores from public, anon;

@@ -47,6 +47,9 @@
   var errorBox = document.getElementById('form-error');
   var statusBox = document.getElementById('form-status');
   var cardPreview = document.getElementById('card-preview');
+  // the person's default "Who can see it" for new recos (shared profile, migration 025); hidden until read
+  var visibilityRow = document.getElementById('default-visibility-row');
+  var visibilitySelect = document.getElementById('default-visibility');
 
   var club = null; // the club whose card is edited
 
@@ -201,8 +204,10 @@
       if (clearClubPhoto) await P.removeClubPhoto(id, club.id);
 
       // shared details: name, phone and photo appear in every club the person belongs to
+      var sharedRow = { display_name: name, phone: phone || null, photo_path: photoPath };
+      if (visibilityRow && !visibilityRow.hidden) sharedRow.default_reco_visibility = visibilitySelect.value || null;
       var shared = await client.from('profiles')
-        .update({ display_name: name, phone: phone || null, photo_path: photoPath })
+        .update(sharedRow)
         .eq('id', id).select(PROFILE_FIELDS);
       if (shared.error) throw shared.error;
       if (!shared.data || shared.data.length !== 1) throw new Error('The profile could not be saved. Please reload and try again.');
@@ -331,6 +336,12 @@
     }
 
     nameInput.value = profile.display_name || '';
+    // read on its own, so the page still works before migration 025
+    if (visibilityRow) {
+      var vis = await client.from('profiles').select('default_reco_visibility').eq('id', targetId).maybeSingle();
+      visibilityRow.hidden = !!vis.error || !vis.data;
+      if (!visibilityRow.hidden) visibilitySelect.value = vis.data.default_reco_visibility || '';
+    }
     bioInput.value = profile.bio || '';
     phoneInput.value = profile.phone ? (LANG === 'fr' ? P.formatPhone(profile.phone) : profile.phone) : '';
     occupationInput.value = profile.occupation || '';

@@ -94,6 +94,18 @@
             <p id="phone-hint" class="hint">Digits, spaces and + ( ) - . only, for example +44 7700 900123.</p>
           </div>
 
+          <div class="field" id="default-visibility-row" hidden>
+            <label for="default-visibility">Default for my recos</label>
+            <select id="default-visibility" aria-describedby="default-visibility-hint">
+              <option value="">My club’s default</option>
+              <option value="all">All visible</option>
+              <option value="partners">Partners</option>
+              <option value="club">My club</option>
+              <option value="me">Only me</option>
+            </select>
+            <p id="default-visibility-hint" class="hint">Where the “Who can see it” ruler starts when you add a reco. You can still change it on each reco.</p>
+          </div>
+
           <div class="field">
             <label for="occupation">Occupation <span class="muted">(optional)</span></label>
             <input id="occupation" type="text" maxlength="200" autocomplete="organization-title">
