@@ -3,7 +3,9 @@
 // Main map rules kept: gold from 7.5, silver from 6.5, bronze below (out of 10); Les Ronds' map uses
 // 15 and 13 out of 20, which is the same once scores are scaled by the club's rating_scale.
 // Columns: rating_food = plate, rating_wine = bottles, rating_vibe = atmosphere ("Vibe", as on the maps).
-// Overall comes from the database with the maps' formula: (2 x food + wine + vibe) / 4, all three needed.
+// Overall comes from the database (dinner_overall, migration 026): each club's own weights over food, wine,
+// vibe and its extra criteria (clubs.overall_weights; Nines 2/1/1, Ronds 1/1/1), rounded to 2 decimals, null
+// unless every criterion with a weight above 0 is rated. Never recomputed here.
 // Season winners (js/season-winners.js): the dinner(s) with the season's highest score in the category
 // chosen get a gold ring with four small spikes around their circle, and a small gold badge with the season
 // number (the badge only when zoomed in). The circle itself does not change. No legend.
@@ -40,10 +42,10 @@
   }
 
   // Winners for every category at once: { overall: { dinner id: true }, food: …, wine: …, atmosphere: … },
-  // within each season (and the one club loaded). Overall uses the exact formula, as the public map does.
+  // within each season (and the one club loaded). Overall is the database's, with the club's own weights.
   var W = window.NinesSeasonWinners;
   function exactScore(d, mode) {
-    return mode === 'overall' ? W.overall(d.rating_food, d.rating_wine, d.rating_vibe) : num(d[COLUMN[mode]]);
+    return num(d[COLUMN[mode] || 'overall']);
   }
   var ROW = { id: function (d) { return d.event_id; }, season: function (d) { return d.season; }, date: function (d) { return d.event_date; } };
   function seasonWinners(dinners) {

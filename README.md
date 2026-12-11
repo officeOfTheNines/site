@@ -301,18 +301,18 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   remembered in the browser. The add sheet slides over it on phones.
 - One pin per restaurant, coloured by the most recent dinner's score with the dinner maps' scale (gold 7.5+,
   silver 6.5–7.5, bronze below, out of 10; the same once scaled for Les Ronds' 20); grey when not rated. No legend.
-  Buttons: Overall (as on the dinner maps: (2 x food + wine + vibe) / 4, so it needs all three scores), Food,
-  Wine, Vibe.
+  Buttons: Overall (the club's own weights, from the database: see step 26 below), Food, Wine, Vibe.
 - **Season winners** (`js/season-winners.js`, worked out in the page from the dinners already loaded, no database
   change; written so the public dinner maps can reuse it): within each season, the dinner(s) with the highest
-  score in the category selected (Overall exact, 0.5 x plate + 0.25 x bottles + 0.25 x atmosphere; ties all win;
-  no score, no win). A winner's circle keeps its size, colour and number and gets a **gold ring** (2 px gap in
+  score in the category selected (Overall as the database returns it, to 2 decimals; ties all win; no score,
+  no win). Extra criteria get no medals. A winner's circle keeps its size, colour and number and gets a **gold ring** (2 px gap in
   the map's dark colour, 1 px gold) with **four small spikes** (top, bottom, left, right), at every zoom, and a
   **17 px gold badge** with the season number on its top-right edge from **zoom 15** (where the West End pins
   stop piling up). No extra layering. A restaurant that hosted a winner shows that dinner. Season numbers:
   "S3" -> 3; "2018/2019" -> years since the club's first season + 1 (Les Ronds: 2016/2017 -> 1).
 - The popup is the dinner maps' card: season · month · number, name, address, brigadiers, the selected score
-  (big, in its tier colour, out of the club's scale), Plate / Bottles / Atmosphere bars and View menu (private
+  (big, in its tier colour, out of the club's scale), Plate / Bottles / Atmosphere bars, then one bar per extra
+  criterion of the club (its label as the club wrote it, not translated), and View menu (private
   menus open through a link that expires); earlier dinners at the same place are listed below. A winning
   dinner says "Winner of Season 3 · Overall, Food" (every category it won) in gold next to the name ("Vainqueur
   de la saison 3 · Global, Cuisine" in French). In Dinners the + button and long-press are off, and
@@ -324,6 +324,30 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   by the home page's dinner panel, its My clubs feed, and the Events view (all refresh in place). On pages
   about one club (directory, profile, admin, dinners), switching opens that page for the chosen club.
   Members of one club see no switch.
+
+#### Extra ratings and each club's Overall (step 26)
+
+- **Each club weighs its own Overall**: `clubs.overall_weights`, e.g. `{"food": 2, "wine": 1, "vibe": 1}`
+  (The Nines, as before) or `{"food": 1, "wine": 1, "vibe": 1}` (Dîner des Ronds since step 26). Keys: `food`,
+  `wine`, `vibe` and the club's extra criteria; each weight a number of 0 or more, at least one above 0.
+- **Extra criteria**: `club_extra_ratings` (club, code, label, position), e.g. `('value', 'Value for money')`;
+  one label as the club writes it. Scores in `club_event_extra_ratings` (dinner, code, value), out of the
+  club's scale like the three built-in ones. A criterion still in the weights cannot be deleted.
+- **Overall** = `dinner_overall(dinner)`: sum of weight x score / sum of weights, to 2 decimals, in the club's
+  scale; empty until every criterion with a weight above 0 is scored. **Weight 0** = the bar shows on the card
+  but does not count. The pages never recompute it (`js/season-winners.js` keeps the old formula for the
+  public maps only).
+- Members cannot read the new tables; everything comes through `club_dinner_map(club)` (`overall`, and
+  `extras` = `[{code, label, value}]`), for members of that club only. Super admins set criteria, weights and
+  scores in the SQL editor:
+
+  ```sql
+  insert into public.club_extra_ratings (club_id, code, label, position) values (3, 'value', 'Value for money', 1);
+  update public.clubs set overall_weights = '{"food": 2, "wine": 1, "vibe": 1, "value": 0}' where id = 3;
+  insert into public.club_event_extra_ratings (event_id, code, value) values ('DINNER-ID', 'value', 7.5);
+  ```
+- The public dinner maps (map.thenines.club, ronds.thenines.club) still compute (2 x food + wine + vibe) / 4
+  themselves: for the Ronds they now differ from the members site.
 
 #### Find me, Directions and Copy address (all maps)
 
@@ -797,6 +821,29 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 26: extra dinner ratings and each club's Overall
+
+Ran: on a local copy of the database (upgrade from step 25 with 40 dinners per club, the migration run twice;
+fresh schema.sql run twice) and the Dinners view in Chromium with a fake server (English and French). To do:
+live, after running `026_dinner_ratings.sql`.
+
+- [ ] **The Nines: every Overall unchanged.** Before running 026, keep the numbers, then compare:
+
+  ```sql
+  select e.id, e.event_date, round((2 * e.rating_food + e.rating_wine + e.rating_vibe) / 4, 2) as before,
+         public.dinner_overall(e.id) as now
+  from public.club_events e join public.clubs c on c.id = e.club_id
+  where c.slug = 'nines' and round((2 * e.rating_food + e.rating_wine + e.rating_vibe) / 4, 2) is distinct from public.dinner_overall(e.id);
+  -- expect no rows
+  ```
+- [ ] **Dîner des Ronds: Overall = the mean of the three** (same query with `(food + wine + vibe) / 3` and
+  `'lesronds'`: no rows). Their pins, medals and season winners may change.
+- [ ] **Weight 0**: an extra criterion with weight 0 shows its bar on the card; the Overall is unchanged.
+  With weight 1 and no score for a dinner, that dinner's Overall is empty (grey pin).
+- [ ] **Refused**: a score above the club's scale; a code the club does not have; a weight on an unknown
+  code; all weights 0; deleting a criterion still in the weights.
+- [ ] **A non-member of the club gets no dinners** from `club_dinner_map`, partner or not.
 
 #### Step 12: Events on the Recos map, current club
 

@@ -1575,12 +1575,13 @@
     var number = d.source_ref ? (String(d.source_ref).match(/#\S+$/) || [])[0] : null;
     return [d.season, month, number].filter(Boolean).join(' · ');
   }
-  function scoreBar(label, value, scale) {
+  // own = a label written by the club (extra criterion): shown as it is, not translated
+  function scoreBar(label, value, scale, own) {
     var n = value === null || value === undefined ? null : Number(value);
     var fill = el('span', { className: 'dc-bar-fill' });
     fill.style.width = (n === null ? 0 : Math.max(0, Math.min(100, n / scale * 100))).toFixed(0) + '%';  // CSSOM: allowed by the page's policy
     return el('div', { className: 'dc-bar' }, [
-      el('span', { className: 'dc-bar-label', text: label }),
+      el('span', own ? { className: 'dc-bar-label', 'data-no-i18n': true, text: label } : { className: 'dc-bar-label', text: label }),
       el('span', { className: 'dc-bar-track' }, [fill]),
       el('span', { className: 'dc-bar-value', 'data-no-i18n': true, text: n === null ? '—' : n.toFixed(2) })
     ]);
@@ -1613,7 +1614,10 @@
     if (d.brigadiers && d.brigadiers.length) {
       card.appendChild(el('p', { className: 'dc-brigadiers', 'data-no-i18n': true, text: joinNames(d.brigadiers.map(shortName)) }));
     }
-    var rated = ['rating_food', 'rating_wine', 'rating_vibe'].some(function (k) { return d[k] !== null && d[k] !== undefined; });
+    // extra criteria of the club (migration 026): [{code, label, value}], drawn after the three built-in bars
+    var extras = Array.isArray(d.extras) ? d.extras : [];
+    var rated = ['rating_food', 'rating_wine', 'rating_vibe'].some(function (k) { return d[k] !== null && d[k] !== undefined; }) ||
+      extras.some(function (x) { return x && x.value !== null && x.value !== undefined; });
     if (rated) {
       var score = S.scoreOf(d, scoreMode);
       var label = (S.MODES.find(function (m) { return m.key === scoreMode; }) || S.MODES[0]).label;
@@ -1628,7 +1632,7 @@
         scoreBar('Plate', d.rating_food, v.scale),
         scoreBar('Bottles', d.rating_wine, v.scale),
         scoreBar('Atmosphere', d.rating_vibe, v.scale)
-      ]));
+      ].concat(extras.map(function (x) { return scoreBar(x.label, x.value, v.scale, true); }))));
     } else {
       card.appendChild(el('p', { className: 'dc-tbc' + (first ? ' peek-end' : ''), text: 'Ratings coming soon' }));
     }
