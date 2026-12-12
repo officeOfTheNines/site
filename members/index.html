@@ -50,6 +50,9 @@
       <p class="home-hello">Welcome, <span data-slot="name" data-no-i18n></span></p>
 
       <!-- Next dinner (or our last one), for the member's current club (js/dinner.js) -->
+      <!-- Vote for a dinner with voting open that the member attended (js/vote.js) -->
+      <div id="vote-cta" class="vote-ctas"></div>
+
       <div id="dinner-panels" class="dinner-panels" aria-live="polite"></div>
 
       <section id="profile-prompt" class="panel prompt" hidden aria-labelledby="prompt-heading">
@@ -136,6 +139,7 @@
   <script src="../js/people.js"></script>
   <script src="../js/member-recos.js"></script>
   <script src="../js/dinner.js"></script>
+  <script src="../js/vote.js"></script>
   <script src="../js/activity.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="../js/season-winners.js"></script>

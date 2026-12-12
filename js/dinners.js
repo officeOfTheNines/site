@@ -11,6 +11,9 @@
 //   brigadier groups ................ admin_brigadier_group_options(club); a new one: admin_save_brigadier_group
 //   force / clear an answer ......... admin_set_answer(dinner, member, answer or null)
 //   past dinners: who attended ...... admin_past_attendee_options(dinner); save: admin_save_past_attendees(dinner, ids)
+//   ratings (today and past) ........ admin_event_ratings(dinner); save: admin_save_ratings(dinner, {code: value})
+//   attendees' vote ................. admin_set_voting(dinner, true); admin_close_voting(dinner, overwrite)
+//                                     (the count "7 of 10 voted" comes from admin_event_ratings; never any scores)
 // Nothing else is ever deleted from here (saving attendees takes the people left out off that dinner's list).
 (function () {
   'use strict';
@@ -41,7 +44,7 @@
   var errorBox = document.getElementById('dinners-error');
   var statusBox = document.getElementById('dinners-status');
   var views = { list: document.getElementById('view-list'), form: document.getElementById('view-form'), replies: document.getElementById('view-replies'),
-                attendees: document.getElementById('view-attendees') };
+                attendees: document.getElementById('view-attendees'), ratings: document.getElementById('view-ratings') };
   var form = document.getElementById('event-form');
   var dateInput = document.getElementById('event-date');
   var dateWarning = document.getElementById('date-warning');
@@ -66,6 +69,7 @@
 
   function show(view) {
     Object.keys(views).forEach(function (k) { views[k].hidden = k !== view; });
+    if (view !== 'ratings') stopVotingRefresh();
     addButton.hidden = view !== 'list';
     window.scrollTo(0, 0);
   }
@@ -128,7 +132,17 @@
       var slot = document.querySelector('[data-no-answer="' + ev.event_id + '"]');
       if (slot) slot.textContent = String(ev.no_answer);
     });
+    // "7 of 10 voted" for dinners with voting open
+    events.filter(function (e) { return e.voting_status === 'open'; }).forEach(async function (ev) {
+      var r = await client.rpc('admin_event_ratings', { p_event: ev.event_id });
+      if (r.error || !r.data) return;
+      var slot = document.querySelector('[data-voted="' + ev.event_id + '"]');
+      if (slot) slot.textContent = votedText(r.data);
+    });
   }
+
+  function votedText(d) { return d.voted_count + ' of ' + d.eligible_count + ' voted'; }
+  var VOTING_TEXT = { open: 'Voting open', closed: 'Voting closed' };
 
   function renderEvents() {
     var today = clubToday();
@@ -158,6 +172,20 @@
       attendeesButton = el('button', { type: 'button', className: 'button secondary', text: 'Attendees' });
       attendeesButton.addEventListener('click', function () { openAttendees(ev); });
     }
+    var ratingsButton = null;
+    if (ev.event_date && ev.event_date <= clubToday()) {   // today's dinner and past ones
+      ratingsButton = el('button', { type: 'button', className: 'button secondary', text: 'Ratings' });
+      ratingsButton.addEventListener('click', function () { openRatings(ev); });
+    }
+    var votingLine = null;
+    if (ev.voting_status === 'open') {
+      votingLine = el('p', { className: 'admin-dinner-voting' }, [
+        el('span', { className: 'status-badge status-open', text: 'Voting open' }), document.createTextNode(' '),
+        el('span', { className: 'muted small', 'data-voted': ev.event_id, text: '…' })]);
+    } else if (ev.voting_status === 'closed') {
+      votingLine = el('p', { className: 'admin-dinner-voting muted small',
+        text: ev.voters_count === 1 ? 'Voting closed: 1 vote' : 'Voting closed: ' + (ev.voters_count || 0) + ' votes' });
+    }
     return el('li', { className: 'admin-dinner' + (upcoming ? '' : ' is-past') }, [
       el('div', { className: 'admin-dinner-head' }, [
         el('p', { className: 'admin-dinner-date', 'data-no-i18n': true, text: dayText(ev.event_date) }),
@@ -172,7 +200,8 @@
         count('Not attending', String(ev.not_attending)),
         count('No answer', ev.no_answer === undefined ? '…' : String(ev.no_answer), ev.event_id)
       ]) : el('ul', { className: 'admin-dinner-counts' }, [count('Attendees', String(ev.attending || 0))]),
-      el('div', { className: 'row-actions' }, [attendeesButton, repliesButton, editButton])
+      votingLine,
+      el('div', { className: 'row-actions' }, [ratingsButton, attendeesButton, repliesButton, editButton])
     ]);
   }
 
@@ -354,19 +383,31 @@
     b.addEventListener('click', function () { replies.filter = b.dataset.filter; paintFilter(); renderReplies(); });
   });
 
+  // the Voted flag: only once voting has been opened for this dinner
+  function votingStarted() { return replies.event && replies.event.voting_status && replies.event.voting_status !== 'not_open'; }
+  function notVotedYet(r) { return r.answer === 'attending' && r.is_member && !r.is_brigadier && !r.has_voted; }
+
   function renderReplies() {
     var rows = replies.rows;
+    var started = votingStarted();
+    document.querySelector('#replies-filter [data-filter="not_voted"]').hidden = !started;
+    if (!started && replies.filter === 'not_voted') { replies.filter = 'all'; paintFilter(); }
     var yes = rows.filter(function (r) { return r.answer === 'attending'; }).length;
     var no = rows.filter(function (r) { return r.answer === 'not_attending'; }).length;
     var none = rows.filter(function (r) { return r.is_member && !r.answer; }).length;
     var totals = document.getElementById('replies-totals');
     totals.replaceChildren(count('Attending', String(yes)), count('Not attending', String(no)), count('No answer', String(none)));
+    if (started) {
+      totals.appendChild(count('Voted', String(rows.filter(function (r) { return r.has_voted; }).length)));
+      totals.appendChild(count('Not voted yet', String(rows.filter(notVotedYet).length)));
+    }
     var list = document.getElementById('replies-list');
     list.replaceChildren();
     rows.filter(function (r) {
       if (replies.filter === 'attending') return r.answer === 'attending';
       if (replies.filter === 'not_attending') return r.answer === 'not_attending';
       if (replies.filter === 'none') return !r.answer && r.is_member;
+      if (replies.filter === 'not_voted') return notVotedYet(r);
       return true;
     }).forEach(function (r) {
       var actions = el('div', { className: 'row-actions' });
@@ -384,6 +425,14 @@
       var meta = [];
       if (r.last_changed_at) meta.push(el('span', { 'data-no-i18n': true, text: stampText(r.last_changed_at) }));
       if (r.set_by) meta.push(el('span', { text: r.set_by === 'admin' ? 'Set by an admin (locked)' : 'Set by the member' }));
+      var vote = null;
+      if (started && r.answer === 'attending') {
+        vote = r.is_brigadier ? el('span', { className: 'vote-flag vote-brigadier', text: 'Brigadier, not voting' })
+          : r.has_voted ? el('span', { className: 'vote-flag vote-done', text: 'Voted' })
+          : el('span', { className: 'vote-flag vote-missing', text: 'Not voted yet' });
+      } else if (started && r.has_voted) {
+        vote = el('span', { className: 'vote-flag vote-done', text: 'Voted' });
+      }
       list.appendChild(el('li', { className: 'reply-row' }, [
         el('div', { className: 'reply-who' }, [
           el('span', { className: 'reply-name', 'data-no-i18n': true, text: r.display_name }),
@@ -391,6 +440,7 @@
         ]),
         el('div', { className: 'reply-answer' }, [
           el('span', { className: 'answer-badge answer-' + (r.answer || 'none'), text: answerText(r.answer) }),
+          vote,
           meta.length ? el('span', { className: 'reply-meta muted small' }, meta.reduce(function (acc, n, i) { return acc.concat(i ? [document.createTextNode(' · '), n] : [n]); }, [])) : null
         ]),
         actions
@@ -413,10 +463,13 @@
       if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
       return /[",;\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     };
-    var head = ['Member', 'Answer', 'Answered', 'Set by', 'Still a member'].map(T);
+    var started = votingStarted();
+    var head = ['Member', 'Answer', 'Answered', 'Set by', 'Still a member'].concat(started ? ['Voted'] : []).map(T);
     var lines = [head.map(cell).join(';')];
     replies.rows.forEach(function (r) {
-      lines.push([r.display_name, r.answer ? T(answerText(r.answer)) : '', stampText(r.last_changed_at), r.set_by ? T(r.set_by === 'admin' ? 'Admin' : 'Member') : '', T(r.is_member ? 'Yes' : 'No')].map(cell).join(';'));
+      var row = [r.display_name, r.answer ? T(answerText(r.answer)) : '', stampText(r.last_changed_at), r.set_by ? T(r.set_by === 'admin' ? 'Admin' : 'Member') : '', T(r.is_member ? 'Yes' : 'No')];
+      if (started) row.push(r.answer !== 'attending' ? '' : r.is_brigadier ? T('Brigadier, not voting') : T(r.has_voted ? 'Yes' : 'No'));
+      lines.push(row.map(cell).join(';'));
     });
     var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var a = el('a', { href: URL.createObjectURL(blob), download: 'replies-' + replies.event.event_date + '.csv' });
@@ -425,7 +478,165 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   });
 
-  // ---- 4. Attendees of a past dinner ----
+  // ---- 4. Ratings and the attendees' vote (today's dinner and past ones) ----
+  // The form writes the dinner's scores (admin_save_ratings: an empty field clears that score). The vote
+  // box opens voting, shows "7 of 10 voted" (refreshed every 20 s while open) and closes it, which saves
+  // the averages. Admins never see a ballot or a partial average.
+
+  var rt = { event: null, data: null, timer: null };
+  var ratingsForm = document.getElementById('ratings-form');
+  var ratingsFields = document.getElementById('ratings-fields');
+  var ratingsOverall = document.getElementById('ratings-overall');
+  var ratingsSave = document.getElementById('ratings-save');
+  var votingState = document.getElementById('voting-state');
+  var votingCount = document.getElementById('voting-count');
+  var votingOpen = document.getElementById('voting-open');
+  var votingClose = document.getElementById('voting-close');
+  var votingRefresh = document.getElementById('voting-refresh');
+  var votingChase = document.getElementById('voting-chase');
+
+  function stopVotingRefresh() { if (rt.timer) { clearInterval(rt.timer); rt.timer = null; } }
+  function decimal(n) { return n == null ? '' : String(Number(n)); }
+  function scoreText(n) { return n == null ? '–' : Number(n).toLocaleString(fr ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 2 }); }
+  function readNumber(input) {
+    var v = input.value.trim().replace(',', '.');
+    if (v === '') return null;
+    return /^\d+(\.\d{1,2})?$/.test(v) ? Number(v) : NaN;
+  }
+
+  async function openRatings(ev) {
+    rt.event = ev;
+    showError(''); showStatus('');
+    document.getElementById('ratings-dinner').textContent = dayText(ev.event_date) + ' · ' + (ev.venue_name || T('Venue to be announced'));
+    ratingsFields.replaceChildren();
+    votingState.textContent = T('Loading…');
+    [votingCount, votingOpen, votingClose, votingRefresh, votingChase].forEach(function (b) { b.hidden = true; });
+    show('ratings');
+    await loadRatings(true);
+  }
+
+  async function loadRatings(fillForm) {
+    var r = await client.rpc('admin_event_ratings', { p_event: rt.event.event_id });
+    if (r.error) { fail('Could not load the ratings.', r.error); return; }
+    rt.data = r.data;
+    rt.event.voting_status = r.data.voting_status;
+    if (fillForm) renderRatingsForm();
+    renderVoting();
+  }
+
+  function renderRatingsForm() {
+    var d = rt.data;
+    document.getElementById('ratings-scale').textContent = T('Each score is out of') + ' ' + d.scale + T(', with up to two decimals.');
+    ratingsFields.replaceChildren.apply(ratingsFields, d.criteria.map(function (c) {
+      var id = 'rating-' + c.code;
+      var input = el('input', { type: 'text', id: id, inputmode: 'decimal', autocomplete: 'off', 'data-code': c.code,
+                                value: decimal(c.value), placeholder: '0–' + d.scale });
+      input.addEventListener('input', updateOverall);
+      return el('div', { className: 'rating-field' }, [
+        el('label', c.builtin ? { for: id, text: c.label } : { for: id, 'data-no-i18n': true, text: c.label }),
+        input,
+        el('span', { className: 'muted small', 'data-no-i18n': true, text: '/ ' + d.scale })
+      ]);
+    }));
+    updateOverall();
+  }
+
+  // the club's Overall: sum(weight x score) / sum(weights), only when every weighted score is there
+  function formValues() {
+    var out = {};
+    ratingsFields.querySelectorAll('input[data-code]').forEach(function (i) { out[i.dataset.code] = readNumber(i); });
+    return out;
+  }
+  function overallOf(values, weights) {
+    var sum = 0, total = 0, ok = true;
+    Object.keys(weights || {}).forEach(function (k) {
+      var w = Number(weights[k]);
+      if (!(w > 0)) return;
+      var v = values[k];
+      if (v == null || isNaN(v)) { ok = false; return; }
+      sum += w * v; total += w;
+    });
+    return ok && total > 0 ? Math.round(sum / total * 100) / 100 : null;
+  }
+  function updateOverall() { ratingsOverall.textContent = scoreText(overallOf(formValues(), rt.data && rt.data.weights)); }
+
+  ratingsForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var d = rt.data, values = formValues(), bad = null;
+    d.criteria.forEach(function (c) {
+      var v = values[c.code];
+      if (!bad && v != null && (isNaN(v) || v > d.scale)) bad = c;
+    });
+    if (bad) {
+      showError(T('Scores are from 0 to') + ' ' + d.scale + T(', with up to two decimals.'));
+      document.getElementById('rating-' + bad.code).focus();
+      return;
+    }
+    ratingsSave.disabled = true;
+    var r = await client.rpc('admin_save_ratings', { p_event: rt.event.event_id, p_ratings: values });
+    ratingsSave.disabled = false;
+    if (r.error) { fail('Could not save the ratings.', r.error); return; }
+    showStatus('Ratings saved.');
+    await loadRatings(true);
+    loadEvents();
+  });
+
+  function renderVoting() {
+    var d = rt.data, st = d.voting_status;
+    stopVotingRefresh();
+    votingOpen.hidden = st !== 'not_open' || !d.can_edit;
+    votingClose.hidden = st !== 'open';
+    votingRefresh.hidden = st !== 'open';
+    votingChase.hidden = st === 'not_open';
+    votingCount.hidden = st === 'not_open';
+    if (st === 'not_open') {
+      votingState.textContent = T('Voting is not open.');
+    } else if (st === 'open') {
+      votingState.textContent = T('Voting is open. It stays open until you close it.');
+      votingCount.textContent = votedText(d);
+      rt.timer = setInterval(function () { if (!document.hidden) loadRatings(false); }, 20000);
+    } else {
+      votingState.textContent = T('Voting is closed. The averages were saved.');
+      votingCount.textContent = d.voters_count === 1 ? '1 vote' : (d.voters_count || 0) + ' votes';
+    }
+  }
+
+  votingRefresh.addEventListener('click', function () { loadRatings(false); });
+  votingChase.addEventListener('click', function () {
+    var ev = rt.event;
+    openReplies(ev).then(function () { replies.filter = 'not_voted'; paintFilter(); renderReplies(); });
+  });
+
+  votingOpen.addEventListener('click', async function () {
+    if (!window.confirm(T('Open voting for this dinner? Members who attended can then vote on their phone.'))) return;
+    votingOpen.disabled = true;
+    var r = await client.rpc('admin_set_voting', { p_event: rt.event.event_id, p_open: true });
+    votingOpen.disabled = false;
+    if (r.error) { fail('Could not open voting.', r.error); return; }
+    showStatus('Voting is open.');
+    await loadRatings(false);
+    loadEvents();
+  });
+
+  votingClose.addEventListener('click', async function () {
+    if (!window.confirm(T('Close voting and save the averages as this dinner\'s ratings? Voting stops. This cannot be undone.'))) return;
+    votingClose.disabled = true;
+    try {
+      var r = await client.rpc('admin_close_voting', { p_event: rt.event.event_id, p_overwrite: false });
+      if (r.error && r.error.hint === 'overwrite') {
+        if (!window.confirm(T('This dinner already has ratings. Replace them with the averages of the votes?'))) return;
+        r = await client.rpc('admin_close_voting', { p_event: rt.event.event_id, p_overwrite: true });
+      }
+      if (r.error) { fail('Could not close voting.', r.error); return; }
+      showStatus('Voting closed. The averages are saved.');
+      await loadRatings(true);
+      loadEvents();
+    } finally {
+      votingClose.disabled = false;
+    }
+  });
+
+  // ---- 5. Attendees of a past dinner ----
   // Pick from the club's people (current members first; former members can be added too, they were
   // there). Saved as one list: admin_save_past_attendees makes the dinner's attendees exactly these.
 

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bfblobnjrhcacwoqszwh.supabase.co; connect-src https://bfblobnjrhcacwoqszwh.supabase.co wss://bfblobnjrhcacwoqszwh.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <title>Vote · The Nines</title>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body aria-busy="true">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-nav="seasons"></header>
+
+  <main id="main">
+    <noscript>
+      <p class="message error">This page needs JavaScript.</p>
+    </noscript>
+
+    <div data-state="loading" class="loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Checking your access…</span>
+    </div>
+
+    <section data-state="denied" class="panel" hidden aria-labelledby="denied-heading">
+      <h1 id="denied-heading">Not on the member list</h1>
+      <p>Your email is not on the member list. Please contact the office.</p>
+      <p class="muted">Signed in as <span data-slot="denied-email"></span></p>
+      <button type="button" class="button" data-action="sign-out">Sign out</button>
+    </section>
+
+    <section data-state="error" class="panel" hidden aria-labelledby="error-heading">
+      <h1 id="error-heading">Something went wrong</h1>
+      <p class="message error" role="alert" data-slot="error-message"></p>
+      <div class="actions">
+        <a class="button" href="vote.html">Try again</a>
+        <button type="button" class="button secondary" data-action="sign-out">Sign out</button>
+      </div>
+    </section>
+
+    <div data-state="ready" hidden class="vote-page">
+      <p><a class="button link back-link" href="index.html">← Home</a></p>
+      <h1>Vote for the dinner</h1>
+      <p id="vote-dinner" class="vote-dinner" data-no-i18n></p>
+      <p id="vote-status" class="muted" role="status">Loading…</p>
+      <p id="vote-error" class="message error" role="alert" hidden></p>
+
+      <form id="vote-form" class="vote-form" novalidate hidden>
+        <p class="vote-note"><strong>Anonymous and final.</strong> Nobody, admins included, can see what you vote, and you cannot change it afterwards.</p>
+        <p class="muted small" id="vote-scale"></p>
+        <div id="vote-fields"></div>
+        <div class="form-end">
+          <button type="submit" class="button vote-big" id="vote-review">Review my vote</button>
+        </div>
+      </form>
+
+      <section id="vote-confirm" class="vote-confirm panel" hidden aria-labelledby="vote-confirm-heading">
+        <h2 id="vote-confirm-heading">Confirm your vote</h2>
+        <ul id="vote-summary" class="vote-summary"></ul>
+        <p class="muted small">Once confirmed, your vote cannot be changed.</p>
+        <div class="form-end">
+          <button type="button" class="button vote-big" id="vote-send">Confirm my vote</button>
+          <button type="button" class="button secondary" id="vote-back">Change</button>
+        </div>
+      </section>
+
+      <section id="vote-done" class="vote-done panel" hidden aria-labelledby="vote-done-heading">
+        <h2 id="vote-done-heading">Thank you.</h2>
+        <p id="vote-done-text"></p>
+        <p class="vote-code-big" id="vote-code" data-no-i18n></p>
+        <p class="muted small" id="vote-done-help">Keep it: it is the only way to change your vote if something went wrong, and it cannot be recovered.</p>
+        <a class="button secondary" href="index.html">Back to home</a>
+      </section>
+    </div>
+  </main>
+
+  <script src="../js/club.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/site.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/vote.js"></script>
+  <script src="../js/vote-page.js"></script>
+</body>
+</html>
