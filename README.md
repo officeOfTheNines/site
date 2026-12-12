@@ -255,7 +255,7 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   - **[current club]** (e.g. "The Nines"): recos by members of the current club (the club switch).
   - **Partners**: recos posted from the clubs that partner with the current club, at Partners or All
     visible level. Hidden when the current club has no partners.
-  - **All**: All visible recos, from any club.
+  - **All**: every reco you may see, from any club: your clubs, partner clubs, and All visible recos.
   - **Following**: members you follow, from any club you can see.
   The choice is remembered per member in the browser (the old My clubs / All clubs choice carries over).
 - Everything comes from `activity_feed(scope, limit, before, club)` and `club_partners(club)`. The feed runs
@@ -840,7 +840,7 @@ desktop, 375 and 320 px). To do: live, after running `027_feed_scopes.sql`.
   the first option. Each view has its caption.
 - [ ] **Partners**: on The WONs it shows Nines recos only (never Ronds); on Les Ronds, Nines recos only.
   "My club" recos never appear there.
-- [ ] **All**: only recos at All visible level, from any club.
+- [ ] **All**: every reco you can see (yours excepted), from any club, newest first.
 - [ ] **Photos**: a member who shares a club with you shows their photo; a partner-club member shows initials.
 - [ ] **Phones**: the four options fit at 320 px (two rows if needed) without sideways scrolling.
 
