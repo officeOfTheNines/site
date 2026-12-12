@@ -1730,3 +1730,9 @@ input.vote-number.is-invalid { border-color: var(--danger); }
 .photo-item-body { display: grid; gap: 8px; align-content: start; }
 .photo-item-body .status-badge { justify-self: start; }
 .photo-item-body .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.votes-box { margin: 4px 0 10px; }
+.votes-table-wrap { overflow-x: auto; }
+.votes-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.votes-table th, .votes-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.votes-table th:first-child, .votes-table td:first-child { text-align: left; }
+.votes-table th { color: var(--muted); font-weight: 500; }

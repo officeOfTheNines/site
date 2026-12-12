@@ -376,8 +376,11 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   "Anonymous and final", a Confirm step, then their **vote number** (XXXX-XXXX), shown once. The phone keeps
   it for "Show my vote number"; the server cannot give it back.
 - **Admins see** "7 of 10 voted" (refreshed every 20 seconds), and in **Replies** a *Voted* / *Not voted yet* /
-  *Brigadier, not voting* flag with the filter **Attending, not voted yet** (the chase list). Never a score
-  and never a partial average. Members see no counts and no flags.
+  *Brigadier, not voting* flag with the filter **Attending, not voted yet** (the chase list). Members see no
+  counts and no flags.
+- **Show votes** (step 31, on the Ratings screen, admins only, at any time): a table of every vote number
+  and its scores, in vote-number order, never a name. Decided by JB to keep anonymity simple: an admin who
+  opens it while watching the Voted flags change could tell who cast a new vote.
 - **Close voting and save averages** (the next day): needs **at least 3 votes**. It writes the average of each
   criterion (2 decimals) to the dinner, sets `voters_count` and closes the vote for good. If the dinner
   already had ratings, the page asks before replacing them. Ratings can still be corrected by hand afterwards.
@@ -593,6 +596,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 
 | File | What it adds |
 | --- | --- |
+| `migrations/031_show_votes.sql` | Step 31: `admin_dinner_votes(dinner)` for the "Show votes" button (each vote number and its scores, admins of the club only). One function; nothing changed or deleted. |
 | `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
 | `migrations/028_dinner_voting.sql` | Step 28: admins edit dinner ratings (`admin_save_ratings`, `admin_event_ratings`, log table `club_event_rating_log`) and attendees vote anonymously (`club_events.voting_status` / `voters_count`, tables `dinner_ballots` and `dinner_voter_marks`, functions `dinner_voting_state`, `voting_open_dinners`, `cast_dinner_vote`, `admin_set_voting`, `admin_close_voting`, `admin_recompute_from_ballots`). `admin_event_answers` and `admin_club_events` gain columns (dropped and re-created). Nothing deleted. |
@@ -887,6 +891,14 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 31: Show votes
+
+Ran: locally (6 database checks; browser checks in English and French). To do: live, after running
+`031_show_votes.sql`.
+
+- [ ] On a dinner with votes, Ratings > **Show votes**: one line per vote number with Plate, Bottles,
+  Atmosphere (and the club's extras); **Hide votes** folds it. A member cannot see it.
 
 #### Step 30: dinner photos
 
