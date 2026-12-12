@@ -362,7 +362,10 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
 - **Ratings** (admins of the dinner's club, and super admins): in **Manage dinners**, a **Ratings** button on
   today's dinner and every past one. One field per criterion (Plate, Bottles, Atmosphere, then the club's extra
   criteria), out of the club's scale with up to two decimals, and a live **Overall** with the club's weights.
-  An empty field removes that score. `admin_save_ratings(dinner, {"food": 8, "wine": null})`: a missing key is
+  The Ratings button is also in the dinner's **Edit** form. A criterion not rated yet starts at **0**; an
+  empty field removes that score. **Load ratings from votes** (3 phone votes or more) fills the fields with the
+  votes' averages without saving: the admin can change any of them, then saves. Admins can always override the
+  votes this way, or type ratings from a paper vote when there was no signal or for a past dinner. `admin_save_ratings(dinner, {"food": 8, "wine": null})`: a missing key is
   left as it is. Every change, by hand or from a vote, goes in `club_event_rating_log` (who, when, old, new),
   which only that club's admins can read.
 - **Who votes**: members of the club whose reply to that dinner is *attending* (an admin can force the reply
@@ -571,6 +574,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 
 | File | What it adds |
 | --- | --- |
+| `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
 | `migrations/028_dinner_voting.sql` | Step 28: admins edit dinner ratings (`admin_save_ratings`, `admin_event_ratings`, log table `club_event_rating_log`) and attendees vote anonymously (`club_events.voting_status` / `voters_count`, tables `dinner_ballots` and `dinner_voter_marks`, functions `dinner_voting_state`, `voting_open_dinners`, `cast_dinner_vote`, `admin_set_voting`, `admin_close_voting`, `admin_recompute_from_ballots`). `admin_event_answers` and `admin_club_events` gain columns (dropped and re-created). Nothing deleted. |
 | `migrations/014_directory_details.sql` | Step 14: directory details per club card (member number, club role, occupation, other clubs, home address and a "show address" box), `is_godson` on brigadier group members (godfather / godson pairs), and `directory()` returning these fields and each card's related members with relation codes. Adds columns and replaces functions; no data changed. |
 | `migrations/013_dinner_map_ref.sql` | Step 13: `club_dinner_map()` also returns each dinner's sheet id, shown as "#1.2" on the Events card. One function replaced; no table or data changes. |
@@ -882,6 +886,9 @@ English and French, 390 px). To do: live, after running `028_dinner_voting.sql`.
   filter lists only those still to vote. A member never sees counts or flags.
 - [ ] **Close**: with 2 votes it is refused; with 3 or more, confirm: the averages are on the dinner, the card
   says "Voting closed: N votes", the flags stay, voting cannot be reopened.
+- [ ] **Step 29, override**: on a dinner with 3 votes or more, Ratings > **Load ratings from votes** fills the
+  averages (nothing saved yet); change one, Save. On a past dinner with no votes the fields start at 0 and the
+  button is not there; type the paper results and Save. The Edit form of a past dinner has a Ratings button.
 - [ ] **Correction**: in the SQL editor, change one ballot by its number and run `admin_recompute_from_ballots`:
   the average changes.
 

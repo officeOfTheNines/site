@@ -5524,4 +5524,33 @@ grant execute on function public.admin_recompute_from_ballots(uuid)             
 grant execute on function public.admin_event_answers(uuid)                       to authenticated;
 grant execute on function public.admin_club_events(integer)                      to authenticated;
 
+-- ===========================================================================
+-- STEP 29: "Load ratings from votes" (see migrations/029_ratings_from_votes.sql)
+-- ===========================================================================
+
+create or replace function public.admin_vote_averages(p_event uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  club integer := public.club_event_club(p_event);
+  ballots integer;
+begin
+  if club is null or not public.is_admin(club) then
+    raise exception 'Only admins of this club can see its ratings.' using errcode = '42501';
+  end if;
+  select count(distinct b.code)::integer into ballots from public.dinner_ballots b where b.event_id = p_event;
+  if ballots < 3 then
+    raise exception 'At least 3 votes are needed to load averages (% so far).', ballots using errcode = '22023';
+  end if;
+  return jsonb_build_object('ballot_count', ballots, 'averages', public.dinner_ballot_averages(p_event));
+end;
+$$;
+
+revoke execute on function public.admin_vote_averages(uuid) from public, anon;
+grant execute on function public.admin_vote_averages(uuid) to authenticated;
+
 commit;

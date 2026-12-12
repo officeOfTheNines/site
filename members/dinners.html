@@ -130,6 +130,7 @@
           <div class="form-end">
             <button type="submit" class="button" id="event-save">Add dinner</button>
             <button type="button" class="button secondary" data-back>Cancel</button>
+            <button type="button" class="button secondary" id="event-ratings" hidden>Ratings</button>
             <button type="button" class="button danger" id="event-close" hidden>Close dinner</button>
           </div>
         </form>
@@ -176,6 +177,10 @@
         <form id="ratings-form" novalidate>
           <h3>Ratings</h3>
           <p class="muted small" id="ratings-scale"></p>
+          <div class="ratings-load" id="ratings-load-box" hidden>
+            <button type="button" class="button secondary" id="ratings-load">Load ratings from votes</button>
+            <span class="muted small" id="ratings-load-note"></span>
+          </div>
           <div class="ratings-fields" id="ratings-fields"></div>
           <p class="ratings-overall"><span class="count-label">Overall</span> <strong id="ratings-overall" data-no-i18n>–</strong></p>
           <p class="muted small">Leave a field empty to remove that rating. Every change is recorded.</p>
