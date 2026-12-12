@@ -121,14 +121,16 @@
     renderReplies();
   }
 
-  // the vote as a dot: green voted, red not yet, grey brigadier (not voting); nothing for the others
+  // the vote mark: green tick voted, red cross not yet, white cross brigadier not voting, grey dash not
+  // attending (or no answer); nothing for attending members before voting opens
   function voteState(r) {
+    if (r.answer !== 'attending') return 'absent';
     if (!votingStarted()) return null;
-    if (r.answer !== 'attending') return r.has_voted ? 'done' : null;
     if (DA.brigadierOut(r, brigadiersVote())) return 'brigadier';
     return r.has_voted ? 'done' : 'missing';
   }
-  var VOTE_TEXT = { done: 'Voted', missing: 'Not voted yet', brigadier: 'Brigadier, not voting' };
+  var VOTE_TEXT = { done: 'Voted', missing: 'Not voted yet', brigadier: 'Brigadier, not voting', absent: 'Not attending' };
+  var VOTE_MARK = { done: '✓', missing: '✕', brigadier: '✕', absent: '–' };
   var SHORT_ANSWER = { attending: 'Yes', not_attending: 'No' };
 
   function renderReplies() {
@@ -143,10 +145,11 @@
     shown.forEach(function (r) {
       var vs = voteState(r);
       var line = el('button', { type: 'button', className: 'reply-line' + (r.is_member ? '' : ' is-former'),
-        'aria-label': r.display_name + ', ' + T(DA.answerText(r.answer)) + (vs ? ', ' + T(VOTE_TEXT[vs]) : '') }, [
+        'aria-label': r.display_name + ', ' + T(DA.answerText(r.answer)) + (vs && vs !== 'absent' ? ', ' + T(VOTE_TEXT[vs]) : '') }, [
         el('span', { className: 'reply-line-name', 'data-no-i18n': true, text: r.display_name }),
         el('span', { className: 'reply-line-answer answer-' + (r.answer || 'none'), text: r.answer ? SHORT_ANSWER[r.answer] : '?' }),
-        el('span', { className: 'vote-dot' + (vs ? ' vote-dot-' + vs : ''), title: vs ? T(VOTE_TEXT[vs]) : '' })
+        el('span', { className: 'vote-mark' + (vs ? ' vote-mark-' + vs : ''), 'aria-hidden': 'true', 'data-no-i18n': true,
+                     title: vs ? T(VOTE_TEXT[vs]) : '', text: vs ? VOTE_MARK[vs] : '' })
       ]);
       line.addEventListener('click', function () { openReply(r); });
       body.appendChild(el('li', null, [line]));
@@ -175,7 +178,7 @@
       r.first_answered_at ? [T('First answered'), D.stampText(r.first_answered_at)] : null,
       r.last_changed_at ? [T('Last changed'), D.stampText(r.last_changed_at)] : null,
       r.set_by ? [T('Set by'), T(r.set_by === 'admin' ? 'An admin (locked)' : 'The member')] : null,
-      vs ? [T('Vote'), T(VOTE_TEXT[vs])] : null,
+      vs && vs !== 'absent' ? [T('Vote'), T(VOTE_TEXT[vs])] : null,
       r.is_member ? null : [T('Member'), T('No longer a member')]
     ].filter(Boolean);
     var dl = $('reply-dialog-facts');
@@ -216,6 +219,15 @@
     } catch (e) {
       window.prompt(T('Copy these emails:'), text);
     }
+  });
+
+  // refresh: replies, counts and votes again from the database
+  $('replies-refresh').addEventListener('click', async function () {
+    var b = this;
+    b.disabled = true;
+    b.classList.add('is-spinning');
+    try { await Promise.all([loadReplies(), loadVoting(false)]); }
+    finally { b.disabled = false; b.classList.remove('is-spinning'); }
   });
 
   $('replies-csv').addEventListener('click', function () {

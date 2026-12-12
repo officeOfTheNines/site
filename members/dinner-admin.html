@@ -84,7 +84,12 @@
             <!-- Replies -->
             <section class="panel dash-card" aria-labelledby="replies-heading">
               <div class="section-head">
-                <h2 id="replies-heading">Replies</h2>
+                <div class="dash-heading">
+                  <h2 id="replies-heading">Replies</h2>
+                  <button type="button" class="icon-button" id="replies-refresh" aria-label="Refresh" title="Refresh">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                  </button>
+                </div>
                 <button type="button" class="button secondary small" id="replies-csv">Export CSV</button>
               </div>
               <div class="reply-filter" role="radiogroup" aria-label="Show" id="replies-filter">
@@ -99,11 +104,13 @@
                 <button type="button" class="button secondary small" id="dash-copy-emails">Copy their emails</button>
               </div>
               <p class="reply-legend muted small">
-                <span><span class="vote-dot vote-dot-done" aria-hidden="true"></span> <span>Voted</span></span>
-                <span><span class="vote-dot vote-dot-missing" aria-hidden="true"></span> <span>Not voted yet</span></span>
-                <span><span class="vote-dot vote-dot-brigadier" aria-hidden="true"></span> <span>Brigadier</span></span>
+                <span><span class="vote-mark vote-mark-done" aria-hidden="true">✓</span> <span>Voted</span></span>
+                <span><span class="vote-mark vote-mark-missing" aria-hidden="true">✕</span> <span>Not voted yet</span></span>
+                <span><span class="vote-mark vote-mark-brigadier" aria-hidden="true">✕</span> <span>Brigadier</span></span>
+                <span><span class="vote-mark vote-mark-absent" aria-hidden="true">–</span> <span>Absent</span></span>
                 <span>Tap a name for details</span>
               </p>
+              <div class="reply-line reply-line-head" aria-hidden="true"><span class="reply-line-name">Member</span><span class="reply-line-answer">Answer</span><span class="vote-mark">Vote</span></div>
               <ul class="reply-lines" id="replies-body" aria-label="Replies"></ul>
               <p class="muted small" id="replies-foot"></p>
             </section>

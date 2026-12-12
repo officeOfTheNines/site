@@ -776,6 +776,7 @@
     'The member': 'Le membre',
     'No longer a member': 'N’est plus membre',
     'Tap a name for details': 'Touchez un nom pour les détails',
+    'Absent': 'Absent',
     'From the votes': 'Issues des votes',
     'Out of': 'Sur',
     'Votes so far': 'Votes à ce stade',
