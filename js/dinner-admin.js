@@ -131,7 +131,6 @@
   }
   var VOTE_TEXT = { done: 'Voted', missing: 'Not voted yet', brigadier: 'Brigadier, not voting', absent: 'Not attending' };
   var VOTE_MARK = { done: '✓', missing: '✕', brigadier: '✕', absent: '–' };
-  var SHORT_ANSWER = { attending: 'Yes', not_attending: 'No' };
 
   function renderReplies() {
     ['attending', 'not_attending', 'none', 'not_voted'].forEach(function (f) {
@@ -147,7 +146,7 @@
       var line = el('button', { type: 'button', className: 'reply-line' + (r.is_member ? '' : ' is-former'),
         'aria-label': r.display_name + ', ' + T(DA.answerText(r.answer)) + (vs && vs !== 'absent' ? ', ' + T(VOTE_TEXT[vs]) : '') }, [
         el('span', { className: 'reply-line-name', 'data-no-i18n': true, text: r.display_name }),
-        el('span', { className: 'reply-line-answer answer-' + (r.answer || 'none'), text: r.answer ? SHORT_ANSWER[r.answer] : '?' }),
+        el('span', { className: 'reply-line-answer answer-pill answer-' + (r.answer || 'none'), text: r.answer ? DA.answerText(r.answer) : 'No answer' }),
         el('span', { className: 'vote-mark' + (vs ? ' vote-mark-' + vs : ''), 'aria-hidden': 'true', 'data-no-i18n': true,
                      title: vs ? T(VOTE_TEXT[vs]) : '', text: vs ? VOTE_MARK[vs] : '' })
       ]);

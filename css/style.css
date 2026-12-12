@@ -1829,3 +1829,16 @@ main:has(.dash) { max-width: 1200px; }
 .reply-line.reply-line-head { min-height: 0; padding-top: 10px; padding-bottom: 4px; cursor: default; color: var(--muted); font-size: 0.8rem; border-bottom: 1px solid var(--border); }
 .reply-line.reply-line-head:hover { background: none; }
 .reply-line-head .reply-line-answer, .reply-line-head .vote-mark { font-size: 0.8rem; font-weight: 500; width: auto; min-width: 2.2em; }
+
+/* dashboard replies: full-word answer pills, short vote pills */
+.reply-line-answer.answer-pill { flex: 0 0 auto; min-width: 0; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.answer-pill.answer-attending { background: rgba(63, 184, 106, 0.16); color: var(--success); }
+.answer-pill.answer-not_attending { background: rgba(224, 83, 63, 0.16); color: var(--danger); }
+.answer-pill.answer-none { background: rgba(200, 163, 95, 0.16); color: var(--brass); }
+.reply-lines .vote-mark, .reply-legend .vote-mark { width: 2em; padding: 3px 0; border-radius: 999px; font-size: 0.9rem; }
+.reply-lines .vote-mark-done, .reply-legend .vote-mark-done { background: rgba(63, 184, 106, 0.18); }
+.reply-lines .vote-mark-missing, .reply-legend .vote-mark-missing { background: rgba(224, 83, 63, 0.18); }
+.reply-lines .vote-mark-brigadier, .reply-legend .vote-mark-brigadier { background: rgba(255, 255, 255, 0.14); }
+.reply-lines .vote-mark-absent, .reply-legend .vote-mark-absent { background: rgba(169, 184, 174, 0.12); }
+.reply-lines .vote-mark:empty { background: none; }
+.reply-line-head .vote-mark { width: auto; min-width: 2em; }
