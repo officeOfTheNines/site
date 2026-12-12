@@ -1646,6 +1646,8 @@
     }
     if (buttons) card.appendChild(buttons);
     if (!d.menu_url && first) card.appendChild(el('p', { className: 'dc-no-menu', text: 'Menu not yet available' }));
+    // the dinner's photos (js/dinner-photos.js): members of its club only; nothing when there are none
+    if (window.NinesDinnerPhotos) card.appendChild(window.NinesDinnerPhotos.strip(d.event_id, refitPopup));
     return card;
   }
 

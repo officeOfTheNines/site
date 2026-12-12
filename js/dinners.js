@@ -13,6 +13,8 @@
 //   past dinners: who attended ...... admin_past_attendee_options(dinner); save: admin_save_past_attendees(dinner, ids)
 //   ratings (today and past) ........ admin_event_ratings(dinner); save: admin_save_ratings(dinner, {code: value})
 //   "Load ratings from votes" ....... admin_vote_averages(dinner): fills the form (3 votes or more); nothing saved
+//   photos (today and past) ......... dinner_photos(dinner); add: upload + admin_add_dinner_photo (js/dinner-photos.js);
+//                                     caption / order: admin_update_dinner_photo; delete: admin_delete_dinner_photo + the file
 //   attendees' vote ................. admin_set_voting(dinner, true); admin_close_voting(dinner, overwrite)
 //                                     (the count "7 of 10 voted" comes from admin_event_ratings; never any scores)
 // Nothing else is ever deleted from here (saving attendees takes the people left out off that dinner's list).
@@ -34,6 +36,7 @@
 
   var club = null;
   var tz = 'Europe/London';
+  var clubSlug = null;
   var events = [];
   var groups = [];
   var members = [];          // [{ id, name }] of the club, for a new brigadier group
@@ -45,7 +48,8 @@
   var errorBox = document.getElementById('dinners-error');
   var statusBox = document.getElementById('dinners-status');
   var views = { list: document.getElementById('view-list'), form: document.getElementById('view-form'), replies: document.getElementById('view-replies'),
-                attendees: document.getElementById('view-attendees'), ratings: document.getElementById('view-ratings') };
+                attendees: document.getElementById('view-attendees'), ratings: document.getElementById('view-ratings'),
+                photos: document.getElementById('view-photos') };
   var form = document.getElementById('event-form');
   var dateInput = document.getElementById('event-date');
   var dateWarning = document.getElementById('date-warning');
@@ -174,10 +178,14 @@
       attendeesButton = el('button', { type: 'button', className: 'button secondary', text: 'Attendees' });
       attendeesButton.addEventListener('click', function () { openAttendees(ev); });
     }
-    var ratingsButton = null;
+    var ratingsButton = null, photosButton = null;
     if (ev.event_date && ev.event_date <= clubToday()) {   // today's dinner and past ones
       ratingsButton = el('button', { type: 'button', className: 'button secondary', text: 'Ratings' });
       ratingsButton.addEventListener('click', function () { openRatings(ev); });
+      if (window.NinesDinnerPhotos && clubSlug) {
+        photosButton = el('button', { type: 'button', className: 'button secondary', text: 'Photos' });
+        photosButton.addEventListener('click', function () { openPhotos(ev); });
+      }
     }
     var votingLine = null;
     if (ev.voting_status === 'open') {
@@ -203,7 +211,7 @@
         count('No answer', ev.no_answer === undefined ? '…' : String(ev.no_answer), ev.event_id)
       ]) : el('ul', { className: 'admin-dinner-counts' }, [count('Attendees', String(ev.attending || 0))]),
       votingLine,
-      el('div', { className: 'row-actions' }, [ratingsButton, attendeesButton, repliesButton, editButton])
+      el('div', { className: 'row-actions' }, [ratingsButton, photosButton, attendeesButton, repliesButton, editButton])
     ]);
   }
 
@@ -663,7 +671,116 @@
     }
   });
 
-  // ---- 5. Attendees of a past dinner ----
+  // ---- 5. Photos (today's dinner and past ones) ----
+  // Several pictures at once, each with its own progress line and error; a caption each (saved when the
+  // field is left), up / down to reorder (the first is the cover), delete with a confirmation.
+
+  var DP = window.NinesDinnerPhotos;
+  var ph = { event: null, photos: [], urls: {} };
+  var photosInput = document.getElementById('photos-input');
+  var photosList = document.getElementById('photos-list');
+  var photosUploads = document.getElementById('photos-uploads');
+  var PHOTOS_MAX = 30;
+
+  async function openPhotos(ev) {
+    ph = { event: ev, photos: [], urls: {} };
+    showError(''); showStatus('');
+    document.getElementById('photos-dinner').textContent = dayText(ev.event_date) + ' · ' + (ev.venue_name || T('Venue to be announced'));
+    photosList.replaceChildren();
+    photosUploads.replaceChildren();
+    show('photos');
+    await loadPhotos();
+  }
+
+  async function loadPhotos() {
+    try {
+      ph.photos = await DP.list(ph.event.event_id);
+      var missing = ph.photos.map(function (p) { return p.path; }).filter(function (p) { return !ph.urls[p]; });
+      Object.assign(ph.urls, await DP.signedUrls(missing));
+    } catch (error) { fail('Could not load the photos.', error); return; }
+    renderPhotos();
+  }
+
+  function renderPhotos() {
+    var n = ph.photos.length;
+    document.getElementById('photos-count').textContent = n + ' / ' + PHOTOS_MAX;
+    document.getElementById('photos-empty').hidden = n > 0;
+    photosInput.disabled = n >= PHOTOS_MAX;
+    photosList.replaceChildren.apply(photosList, ph.photos.map(function (p, i) {
+      var caption = el('input', { type: 'text', maxlength: '200', placeholder: 'Caption (optional)', value: p.caption || '',
+                                  'aria-label': 'Caption of photo ' + (i + 1) });
+      caption.addEventListener('change', function () { savePhoto(p, { p_caption: caption.value }); });
+      var up = el('button', { type: 'button', className: 'button secondary small', 'aria-label': 'Move photo ' + (i + 1) + ' up', text: '↑' });
+      var down = el('button', { type: 'button', className: 'button secondary small', 'aria-label': 'Move photo ' + (i + 1) + ' down', text: '↓' });
+      var del = el('button', { type: 'button', className: 'button link danger-link', text: 'Delete' });
+      up.disabled = i === 0; down.disabled = i === n - 1;
+      up.addEventListener('click', function () { savePhoto(p, { p_position: i - 1 }); });
+      down.addEventListener('click', function () { savePhoto(p, { p_position: i + 1 }); });
+      del.addEventListener('click', function () { deletePhoto(p); });
+      var thumb = el('button', { type: 'button', className: 'photo-thumb', 'aria-label': 'View photo ' + (i + 1) },
+        [el('img', { src: ph.urls[p.path] || '', alt: '' })]);
+      thumb.addEventListener('click', function () { DP.viewer(ph.photos, ph.urls, i); });
+      return el('li', { className: 'photo-item' }, [
+        thumb,
+        el('div', { className: 'photo-item-body' }, [
+          i === 0 ? el('span', { className: 'status-badge status-open', text: 'Cover' }) : null,
+          caption,
+          el('div', { className: 'row-actions' }, [up, down, del])
+        ])
+      ]);
+    }));
+  }
+
+  async function savePhoto(p, change) {
+    var r = await client.rpc('admin_update_dinner_photo', Object.assign({ p_id: p.id, p_caption: null, p_position: null }, change));
+    if (r.error) { fail('Could not save the photo.', r.error); return; }
+    showStatus(change.p_caption !== undefined ? 'Caption saved.' : 'Order saved.');
+    await loadPhotos();
+  }
+
+  async function deletePhoto(p) {
+    if (!window.confirm(T('Delete this photo? It is removed for every member.'))) return;
+    var r = await client.rpc('admin_delete_dinner_photo', { p_id: p.id });
+    if (r.error) { fail('Could not delete the photo.', r.error); return; }
+    try { await DP.removeFile(r.data); } catch (e) { /* the row is gone; the file is unreachable without it */ }
+    showStatus('Photo deleted.');
+    await loadPhotos();
+  }
+
+  photosInput.addEventListener('change', async function () {
+    var files = Array.prototype.slice.call(photosInput.files || []);
+    photosInput.value = '';
+    if (!files.length) return;
+    showError(''); showStatus('');
+    var room = PHOTOS_MAX - ph.photos.length;
+    var ev = ph.event;
+    var lines = files.map(function (f, i) {
+      var state = el('span', { className: 'upload-state muted', text: i < room ? 'Waiting…' : 'Not added: a dinner can have up to 30 photos.' });
+      var li = el('li', { className: 'upload-line' + (i < room ? '' : ' is-error') }, [el('span', { className: 'upload-name', 'data-no-i18n': true, text: f.name }), state]);
+      photosUploads.appendChild(li);
+      return { file: f, li: li, state: state, ok: i < room };
+    });
+    var added = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var L = lines[i];
+      if (!L.ok) continue;
+      L.state.textContent = T('Uploading…');
+      try {
+        await DP.upload(L.file, clubSlug, ev.event_id, null);
+        added++;
+        L.li.classList.add('is-done');
+        L.state.textContent = T('Added');
+      } catch (error) {
+        L.li.classList.add('is-error');
+        L.state.textContent = T('Not added:') + ' ' + T(N.friendlyError(error));
+      }
+    }
+    if (ph.event === ev) await loadPhotos();
+    if (added) showStatus(added === 1 ? '1 photo added.' : added + ' photos added.');
+    setTimeout(function () { photosUploads.querySelectorAll('.is-done').forEach(function (li) { li.remove(); }); }, 4000);
+  });
+
+  // ---- 6. Attendees of a past dinner ----
   // Pick from the club's people (current members first; former members can be added too, they were
   // there). Saved as one list: admin_save_past_attendees makes the dinner's attendees exactly these.
 
@@ -772,8 +889,9 @@
       window.location.replace('dinners.html?club=' + encodeURIComponent(firstAdminClub.club_id));
       return;
     }
-    var c = await client.from('clubs').select('timezone').eq('id', club.id).maybeSingle();
+    var c = await client.from('clubs').select('timezone, slug').eq('id', club.id).maybeSingle();
     if (!c.error && c.data && c.data.timezone) tz = c.data.timezone;
+    if (!c.error && c.data && c.data.slug) clubSlug = c.data.slug;
     document.getElementById('deadline-hint').textContent = T('Date and time in the club\'s time zone:') + ' ' + tz.replace('_', ' ') + '.';
     N.setText('[data-slot="club-name"]', club.name);
     N.renderClubPicker(document.getElementById('club-picker'), club);
