@@ -54,7 +54,8 @@
   // ---- Header and details ----
 
   function renderHead() {
-    $('dash-title').textContent = D.dayText(ev.event_date) + ' · ' + (ev.venue_name || T('Venue to be announced'));
+    $('dash-title').textContent = ev.venue_name || T('Venue to be announced');
+    $('dash-date').textContent = D.dayText(ev.event_date);
     var rb = $('dash-replies-badge');
     rb.textContent = T(REPLIES_TEXT[ev.rsvp_status] || ev.rsvp_status);
     rb.className = 'status-badge status-' + ev.rsvp_status;
