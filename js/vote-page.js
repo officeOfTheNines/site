@@ -119,6 +119,7 @@
     document.getElementById('vote-code').textContent = code || '';
     document.getElementById('vote-code').hidden = !code;
     document.getElementById('vote-done-help').hidden = !code;
+    document.getElementById('vote-screenshot').hidden = !code;
     if (!code) {
       document.getElementById('vote-done-text').textContent =
         T('Your vote was recorded, but the connection dropped before your vote number arrived, so it cannot be shown.');

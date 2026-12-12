@@ -633,6 +633,8 @@
     'Keep it: it is the only way to change your vote if something went wrong, and it cannot be recovered.': 'Gardez-le : c’est le seul moyen de corriger votre vote en cas de problème, et il ne peut pas être retrouvé.',
     'Your vote was recorded, but the connection dropped before your vote number arrived, so it cannot be shown.': 'Votre vote a été enregistré, mais la connexion a été coupée avant l’arrivée de votre numéro de vote : il ne peut pas être affiché.',
     'Sending your vote…': 'Envoi de votre vote…',
+    'Please take a screenshot of this screen.': 'Merci de faire une capture d’écran de cet écran.',
+    'This phone also remembers the number, but only in this browser, and it can be lost.': 'Ce téléphone garde aussi le numéro, mais seulement dans ce navigateur, et il peut se perdre.',
     'Your vote was not sent.': 'Votre vote n’a pas été envoyé.',
     'Tap "Confirm my vote" to try again.': 'Touchez « Confirmer mon vote » pour réessayer.',
     'You have already voted for this dinner.': 'Vous avez déjà voté pour ce dîner.',
