@@ -221,8 +221,8 @@
     }
   });
 
-  // refresh: replies, counts and votes again from the database
-  $('replies-refresh').addEventListener('click', async function () {
+  // sync (next to Ratings): votes, averages, replies and counts again from the database
+  $('dash-refresh').addEventListener('click', async function () {
     var b = this;
     b.disabled = true;
     b.classList.add('is-spinning');

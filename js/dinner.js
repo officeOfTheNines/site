@@ -59,9 +59,40 @@
 
   // The venue as a link to the member map's Dinners view, centred on this dinner with its card open.
   // The link carries the dinner's id and its club only (recos.html reads ?view=dinners&dinner=&club=).
+  // Admins of the club (and super admins) get a quick choice instead: the map, or the dinner's dashboard.
   function venueLink(club, row) {
-    return el('a', { className: 'dinner-venue-link', 'data-no-i18n': true, text: row.venue_name,
-      href: 'recos.html?view=dinners&dinner=' + encodeURIComponent(row.event_id) + '&club=' + encodeURIComponent(club.club_id) });
+    var mapHref = 'recos.html?view=dinners&dinner=' + encodeURIComponent(row.event_id) + '&club=' + encodeURIComponent(club.club_id);
+    var a = el('a', { className: 'dinner-venue-link', 'data-no-i18n': true, text: row.venue_name, href: mapHref });
+    if (club.role === 'admin') {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        openChoice(row.venue_name, mapHref,
+          'dinner-admin.html?club=' + encodeURIComponent(club.club_id) + '&dinner=' + encodeURIComponent(row.event_id));
+      });
+    }
+    return a;
+  }
+
+  var choiceDialog = null;
+  function openChoice(venue, mapHref, adminHref) {
+    if (!choiceDialog) {
+      choiceDialog = el('dialog', { className: 'dialog', id: 'dinner-choice', 'aria-labelledby': 'dinner-choice-heading' }, [
+        el('h2', { id: 'dinner-choice-heading', text: 'Open this dinner' }),
+        el('p', { id: 'dinner-choice-venue', 'data-no-i18n': true }),
+        el('div', { className: 'actions' }, [
+          el('a', { className: 'button', id: 'dinner-choice-map', href: '#', text: 'See on the map' }),
+          el('a', { className: 'button secondary', id: 'dinner-choice-admin', href: '#', text: 'Admin dashboard' }),
+          el('button', { type: 'button', className: 'button link', id: 'dinner-choice-cancel', text: 'Cancel' })
+        ])
+      ]);
+      document.body.appendChild(choiceDialog);
+      choiceDialog.querySelector('#dinner-choice-cancel').addEventListener('click', function () { choiceDialog.close(); });
+    }
+    choiceDialog.querySelector('#dinner-choice-venue').textContent = venue;
+    choiceDialog.querySelector('#dinner-choice-map').href = mapHref;
+    choiceDialog.querySelector('#dinner-choice-admin').href = adminHref;
+    if (typeof choiceDialog.showModal === 'function') choiceDialog.showModal();
+    else window.location.assign(mapHref);
   }
 
   // Brigadiers of this dinner only: how many replied yes / no, and how many members have not replied.
