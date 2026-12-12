@@ -1741,7 +1741,8 @@ input.vote-number.is-invalid { border-color: var(--danger); }
 main:has(.dash) { max-width: 1200px; }
 .dash .button, .dash .button.small, .dash .button.link, .dash input[type="text"] { min-height: var(--touch); }
 .dash-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin: 8px 0 16px; }
-.dash-title h1 { margin: 0 0 6px; }
+.dash-title h1 { margin: 0; line-height: 1.1; }
+.dash-date { margin: 4px 0 8px; font-family: var(--font-body); font-size: 1rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brass); }
 .dash-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
 .dash-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dash-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
