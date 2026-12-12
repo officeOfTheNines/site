@@ -144,8 +144,8 @@
     shown.forEach(function (r) {
       var vs = voteState(r);
       var line = el('button', { type: 'button', className: 'reply-line' + (r.is_member ? '' : ' is-former'),
-        'aria-label': r.display_name + ', ' + T(DA.answerText(r.answer)) + (vs && vs !== 'absent' ? ', ' + T(VOTE_TEXT[vs]) : '') }, [
-        el('span', { className: 'reply-line-name', 'data-no-i18n': true, text: r.display_name }),
+        'aria-label': r.display_name + (r.is_brigadier ? ' (' + T('Brigadier') + ')' : '') + ', ' + T(DA.answerText(r.answer)) + (vs && vs !== 'absent' ? ', ' + T(VOTE_TEXT[vs]) : '') }, [
+        el('span', { className: 'reply-line-name' + (r.is_brigadier ? ' is-brigadier' : ''), 'data-no-i18n': true, text: r.display_name }),
         el('span', { className: 'reply-line-answer answer-pill answer-' + (r.answer || 'none'), text: r.answer ? DA.answerText(r.answer) : 'No answer' }),
         el('span', { className: 'vote-mark' + (vs ? ' vote-mark-' + vs : ''), 'aria-hidden': 'true', 'data-no-i18n': true,
                      title: vs ? T(VOTE_TEXT[vs]) : '', text: vs ? VOTE_MARK[vs] : '' })
@@ -178,7 +178,8 @@
       r.last_changed_at ? [T('Last changed'), D.stampText(r.last_changed_at)] : null,
       r.set_by ? [T('Set by'), T(r.set_by === 'admin' ? 'An admin (locked)' : 'The member')] : null,
       vs && vs !== 'absent' ? [T('Vote'), T(VOTE_TEXT[vs])] : null,
-      r.is_member ? null : [T('Member'), T('No longer a member')]
+      r.is_member ? null : [T('Member'), T('No longer a member')],
+      r.is_brigadier ? [T('Role'), T('Brigadier of this dinner')] : null
     ].filter(Boolean);
     var dl = $('reply-dialog-facts');
     dl.replaceChildren.apply(dl, [].concat.apply([], facts.map(function (f) {
