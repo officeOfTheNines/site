@@ -589,6 +589,7 @@
     'Open voting': 'Ouvrir le vote',
     'Close voting and save averages': 'Clore le vote et enregistrer les moyennes',
     'Refresh': 'Actualiser',
+    'Load ratings from votes': 'Charger les notes depuis les votes',
     'Who has not voted': 'Qui n’a pas voté',
     'Members who attended (brigadiers excepted) vote on their phone, anonymously. Nobody, admins included, sees what a member voted. At least 3 votes are needed to save the averages.': 'Les membres présents (sauf les brigadiers) votent sur leur téléphone, anonymement. Personne, admins compris, ne voit ce qu’un membre a voté. Il faut au moins 3 votes pour enregistrer les moyennes.',
     'Leave a field empty to remove that rating. Every change is recorded.': 'Laissez un champ vide pour retirer cette note. Chaque modification est enregistrée.',
@@ -792,8 +793,11 @@
     [/^Scores are from 0 to (\d+)\.$/, 'Les notes vont de 0 à $1.'],
     [/^At least 3 votes are needed to close voting \((\d+) so far\)\.$/, 'Il faut au moins 3 votes pour clore le vote ($1 pour l’instant).'],
     [/^Unknown rating "(.+)" for this club\.$/, 'Note « $1 » inconnue pour ce club.'],
-    [/^Could not (load the ratings|save the ratings|open voting|close voting|load the vote)\. (.+)$/, function (m, t) {
-      var what = { 'load the ratings': 'Impossible de charger les notes.', 'save the ratings': 'Impossible d’enregistrer les notes.',
+    [/^At least 3 votes are needed to load averages \((\d+) so far\)\.$/, 'Il faut au moins 3 votes pour charger les moyennes ($1 pour l’instant).'],
+    [/^(\d+) votes on phones\.$/, '$1 votes sur téléphone.'],
+    [/^Averages of (\d+) votes loaded\. Check them, then save\.$/, 'Moyennes de $1 votes chargées. Vérifiez-les, puis enregistrez.'],
+    [/^Could not (load the ratings|save the ratings|open voting|close voting|load the vote|load the votes)\. (.+)$/, function (m, t) {
+      var what = { 'load the votes': 'Impossible de charger les votes.', 'load the ratings': 'Impossible de charger les notes.', 'save the ratings': 'Impossible d’enregistrer les notes.',
         'open voting': 'Impossible d’ouvrir le vote.', 'close voting': 'Impossible de clore le vote.', 'load the vote': 'Impossible de charger le vote.' }[m[1]];
       return what + ' ' + t(m[2]);
     }],

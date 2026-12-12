@@ -12,6 +12,7 @@
 //   force / clear an answer ......... admin_set_answer(dinner, member, answer or null)
 //   past dinners: who attended ...... admin_past_attendee_options(dinner); save: admin_save_past_attendees(dinner, ids)
 //   ratings (today and past) ........ admin_event_ratings(dinner); save: admin_save_ratings(dinner, {code: value})
+//   "Load ratings from votes" ....... admin_vote_averages(dinner): fills the form (3 votes or more); nothing saved
 //   attendees' vote ................. admin_set_voting(dinner, true); admin_close_voting(dinner, overwrite)
 //                                     (the count "7 of 10 voted" comes from admin_event_ratings; never any scores)
 // Nothing else is ever deleted from here (saving attendees takes the people left out off that dinner's list).
@@ -62,6 +63,7 @@
   var saveButton = document.getElementById('event-save');
   var closeButton = document.getElementById('event-close');
   var addButton = document.getElementById('add-dinner');
+  var ratingsLink = document.getElementById('event-ratings');
 
   function showError(text) { statusBox.textContent = ''; errorBox.textContent = text || ''; }
   function showStatus(text) { errorBox.textContent = ''; statusBox.textContent = text || ''; }
@@ -290,6 +292,7 @@
     document.getElementById('form-heading').textContent = ev ? 'Edit the dinner' : 'Add a dinner';
     saveButton.textContent = ev ? 'Save dinner' : 'Add dinner';
     closeButton.hidden = !ev || ev.rsvp_status === 'closed';
+    ratingsLink.hidden = !ev || !ev.event_date || ev.event_date > clubToday();
     show('form');
     dateInput.focus();
   }
@@ -494,9 +497,28 @@
   var votingClose = document.getElementById('voting-close');
   var votingRefresh = document.getElementById('voting-refresh');
   var votingChase = document.getElementById('voting-chase');
+  var loadBox = document.getElementById('ratings-load-box');
+  var loadButton = document.getElementById('ratings-load');
+  var loadNote = document.getElementById('ratings-load-note');
+
+  // Fills the fields with the votes' averages; the admin can still change any of them, then saves.
+  loadButton.addEventListener('click', async function () {
+    loadButton.disabled = true;
+    var r = await client.rpc('admin_vote_averages', { p_event: rt.event.event_id });
+    loadButton.disabled = false;
+    if (r.error) { fail('Could not load the votes.', r.error); return; }
+    var avg = r.data.averages || {};
+    ratingsFields.querySelectorAll('input[data-code]').forEach(function (i) {
+      if (avg[i.dataset.code] != null) i.value = String(Number(avg[i.dataset.code]));
+    });
+    updateOverall();
+    showStatus('Averages of ' + r.data.ballot_count + ' votes loaded. Check them, then save.');
+  });
+
+  ratingsLink.addEventListener('click', function () { if (editing) openRatings(editing); });
 
   function stopVotingRefresh() { if (rt.timer) { clearInterval(rt.timer); rt.timer = null; } }
-  function decimal(n) { return n == null ? '' : String(Number(n)); }
+  function decimal(n) { return n == null ? '0' : String(Number(n)); }   // not rated yet: starts at 0
   function scoreText(n) { return n == null ? '–' : Number(n).toLocaleString(fr ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 2 }); }
   function readNumber(input) {
     var v = input.value.trim().replace(',', '.');
@@ -539,6 +561,11 @@
       ]);
     }));
     updateOverall();
+    // "Load ratings from votes": phone votes, 3 or more (fewer would show one member's vote)
+    var n = d.ballot_count || 0;
+    loadBox.hidden = n === 0;
+    loadButton.disabled = n < 3;
+    loadNote.textContent = n < 3 ? 'At least 3 votes are needed to load averages (' + n + ' so far).' : n + ' votes on phones.';
   }
 
   // the club's Overall: sum(weight x score) / sum(weights), only when every weighted score is there
