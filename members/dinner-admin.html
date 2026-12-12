@@ -84,12 +84,7 @@
             <!-- Replies -->
             <section class="panel dash-card" aria-labelledby="replies-heading">
               <div class="section-head">
-                <div class="dash-heading">
-                  <h2 id="replies-heading">Replies</h2>
-                  <button type="button" class="icon-button" id="replies-refresh" aria-label="Refresh" title="Refresh">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-                  </button>
-                </div>
+                <h2 id="replies-heading">Replies</h2>
                 <button type="button" class="button secondary small" id="replies-csv">Export CSV</button>
               </div>
               <div class="reply-filter" role="radiogroup" aria-label="Show" id="replies-filter">
@@ -155,7 +150,12 @@
             <!-- Ratings -->
             <section class="panel dash-card" aria-labelledby="ratings-heading">
               <div class="section-head">
-                <h2 id="ratings-heading">Ratings</h2>
+                <div class="dash-heading">
+                  <h2 id="ratings-heading">Ratings</h2>
+                  <button type="button" class="icon-button" id="dash-refresh" aria-label="Refresh the votes and replies" title="Refresh the votes and replies">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                  </button>
+                </div>
                 <span class="status-badge" id="ratings-source" hidden></span>
               </div>
               <p id="ratings-before" class="muted" hidden>Ratings can be given from the day of the dinner.</p>
