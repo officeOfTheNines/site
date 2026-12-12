@@ -590,6 +590,10 @@
     'Close voting and save averages': 'Clore le vote et enregistrer les moyennes',
     'Refresh': 'Actualiser',
     'Load ratings from votes': 'Charger les notes depuis les votes',
+    'Show votes': 'Afficher les votes',
+    'Hide votes': 'Masquer les votes',
+    'Vote number': 'Numéro de vote',
+    'Only admins of this club can see its votes.': 'Seuls les admins de ce club peuvent voir ses votes.',
     // dinner photos (step 30)
     'Photos': 'Photos',
     'Only members of this club see these photos. Each picture is made smaller and its camera and location details are removed before it is sent. Up to 30 photos; the first one is the cover.': 'Seuls les membres de ce club voient ces photos. Chaque image est réduite et ses données d’appareil et de localisation sont retirées avant l’envoi. 30 photos au plus ; la première sert de couverture.',

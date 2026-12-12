@@ -13,6 +13,7 @@
 //   past dinners: who attended ...... admin_past_attendee_options(dinner); save: admin_save_past_attendees(dinner, ids)
 //   ratings (today and past) ........ admin_event_ratings(dinner); save: admin_save_ratings(dinner, {code: value})
 //   "Load ratings from votes" ....... admin_vote_averages(dinner): fills the form (3 votes or more); nothing saved
+//   "Show votes" .................... admin_dinner_votes(dinner): each vote number and its scores, on demand (no names)
 //   photos (today and past) ......... dinner_photos(dinner); add: upload + admin_add_dinner_photo (js/dinner-photos.js);
 //                                     caption / order: admin_update_dinner_photo; delete: admin_delete_dinner_photo + the file
 //   attendees' vote ................. admin_set_voting(dinner, true); admin_close_voting(dinner, overwrite)
@@ -505,6 +506,8 @@
   var votingClose = document.getElementById('voting-close');
   var votingRefresh = document.getElementById('voting-refresh');
   var votingChase = document.getElementById('voting-chase');
+  var votesShow = document.getElementById('votes-show');
+  var votesBox = document.getElementById('votes-box');
   var loadBox = document.getElementById('ratings-load-box');
   var loadButton = document.getElementById('ratings-load');
   var loadNote = document.getElementById('ratings-load-note');
@@ -540,7 +543,8 @@
     document.getElementById('ratings-dinner').textContent = dayText(ev.event_date) + ' · ' + (ev.venue_name || T('Venue to be announced'));
     ratingsFields.replaceChildren();
     votingState.textContent = T('Loading…');
-    [votingCount, votingOpen, votingClose, votingRefresh, votingChase].forEach(function (b) { b.hidden = true; });
+    [votingCount, votingOpen, votingClose, votingRefresh, votingChase, votesShow].forEach(function (b) { b.hidden = true; });
+    hideVotes();
     show('ratings');
     await loadRatings(true);
   }
@@ -623,6 +627,7 @@
     votingClose.hidden = st !== 'open';
     votingRefresh.hidden = st !== 'open';
     votingChase.hidden = st === 'not_open';
+    votesShow.hidden = !(d.ballot_count > 0);
     votingCount.hidden = st === 'not_open';
     if (st === 'not_open') {
       votingState.textContent = T('Voting is not open.');
@@ -636,7 +641,36 @@
     }
   }
 
-  votingRefresh.addEventListener('click', function () { loadRatings(false); });
+  votingRefresh.addEventListener('click', function () { loadRatings(false).then(function () { if (!votesBox.hidden) showVotes(); }); });
+
+  // "Show votes": every vote number with its scores, in vote-number order; never a name
+  function hideVotes() {
+    votesBox.hidden = true;
+    votesBox.replaceChildren();
+    votesShow.textContent = T('Show votes');
+    votesShow.setAttribute('aria-expanded', 'false');
+  }
+  async function showVotes() {
+    var r = await client.rpc('admin_dinner_votes', { p_event: rt.event.event_id });
+    if (r.error) { fail('Could not load the votes.', r.error); return; }
+    var crit = rt.data.criteria, rows = r.data || [];
+    var head = el('tr', null, [el('th', { scope: 'col', text: 'Vote number' })].concat(crit.map(function (c) {
+      return el('th', c.builtin ? { scope: 'col', text: c.label } : { scope: 'col', 'data-no-i18n': true, text: c.label });
+    })));
+    var body = rows.map(function (v) {
+      return el('tr', null, [el('td', { className: 'vote-code', 'data-no-i18n': true, text: v.code })].concat(crit.map(function (c) {
+        var n = v.scores ? v.scores[c.code] : null;
+        return el('td', { 'data-no-i18n': true, text: n == null ? '–' : scoreText(n) });
+      })));
+    });
+    votesBox.replaceChildren(
+      el('p', { className: 'muted small', text: rows.length === 1 ? '1 vote' : rows.length + ' votes' }),
+      el('div', { className: 'votes-table-wrap' }, [el('table', { className: 'votes-table' }, [el('thead', null, [head]), el('tbody', null, body)])]));
+    votesBox.hidden = false;
+    votesShow.textContent = T('Hide votes');
+    votesShow.setAttribute('aria-expanded', 'true');
+  }
+  votesShow.addEventListener('click', function () { if (votesBox.hidden) showVotes(); else hideVotes(); });
   votingChase.addEventListener('click', function () {
     var ev = rt.event;
     openReplies(ev).then(function () { replies.filter = 'not_voted'; paintFilter(); renderReplies(); });
