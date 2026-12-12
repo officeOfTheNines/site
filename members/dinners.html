@@ -191,6 +191,21 @@
         </form>
       </section>
 
+      <section id="view-photos" class="panel" hidden aria-labelledby="photos-heading">
+        <button type="button" class="button link back-link" data-back>← Dinners</button>
+        <h2 id="photos-heading">Photos</h2>
+        <p id="photos-dinner" class="muted" data-no-i18n></p>
+        <p class="muted small">Only members of this club see these photos. Each picture is made smaller and its camera and location details are removed before it is sent. Up to 30 photos; the first one is the cover.</p>
+        <div class="photos-add">
+          <label class="button" for="photos-input">Add photos</label>
+          <input type="file" id="photos-input" accept="image/*" multiple class="visually-hidden">
+          <span class="muted small" id="photos-count" aria-live="polite"></span>
+        </div>
+        <ul class="photos-uploads" id="photos-uploads" aria-live="polite"></ul>
+        <ul class="photos-list" id="photos-list" aria-label="Photos"></ul>
+        <p class="muted" id="photos-empty" hidden>No photos yet.</p>
+      </section>
+
       <section id="view-attendees" class="panel" hidden aria-labelledby="attendees-heading">
         <button type="button" class="button link back-link" data-back>← Dinners</button>
         <h2 id="attendees-heading">Attendees</h2>
@@ -219,6 +234,7 @@
   <script src="../js/auth.js"></script>
   <script src="../js/club-switch.js"></script>
   <script src="../js/people.js"></script>
+  <script src="../js/dinner-photos.js"></script>
   <script src="../js/dinners.js"></script>
 </body>
 </html>

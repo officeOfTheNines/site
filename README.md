@@ -39,6 +39,7 @@ database password anywhere in this repo.
 | `js/dinner-scores.js` | Dinner pins (with the season-winner ring and badge), colour tiers and score buttons, ported from the club dinner maps, for the Dinners view. |
 | `js/season-winners.js` | The season-winner rule (highest score of each season in one category, ties included), with no dependencies so any map can use it. |
 | `js/dinner.js`, `js/dinners.js` | The "Next dinner" panel on the member home, and the Dinners admin page. |
+| `js/dinner-photos.js` | Dinner photos: the clean JPEG before upload, signed links, the thumbnail row on the dinner card and the full-screen viewer. |
 | `js/vote.js`, `js/vote-page.js` | The "Vote" box on the home and Dinners pages, and the vote screen (`members/vote.html`). |
 | `js/activity.js` | The home page's activity sections: Recent activity with its four views ([current club], Partners, All, Following; remembered per member in the browser), and My activity. |
 | `js/login.js`, `js/members.js`, `js/directory.js`, `js/profile.js`, `js/admin.js`, `js/recos.js` | Page scripts. |
@@ -393,6 +394,24 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   select public.admin_recompute_from_ballots('DINNER-ID');   -- closed dinners only; logged
   ```
 
+#### Dinner photos (step 30)
+
+- **Who sees them**: only members of the club where the dinner happened, and super admins. Not partner clubs,
+  not other clubs, not former members, not signed-out visitors.
+- **Adding** (admins of the club, super admins): Manage dinners > **Photos** on today's dinner or a past one.
+  Pick one or several pictures. Each is re-drawn in the browser before upload (no camera or location data,
+  at most 1600 px, JPEG); non-images and files over 15 MB are refused, with a line per file. Up to 30 per
+  dinner. A caption each (200 characters, saved when you leave the field), up / down to reorder (the first is
+  the cover), Delete with a confirmation (removes the row and the file).
+- **Members** see a row of thumbnails at the bottom of the dinner card on the map (from the Dinners page too:
+  it opens the same card). Tap for full screen, with arrows or a swipe, and the caption. No photos: nothing.
+- **Storage**: private bucket `dinner-photos`, files at `<club slug>/<dinner id>/<id>.jpg`. The storage rules
+  read the club and the dinner from the path (`dinner_photo_club`), so a guessed path in another club returns
+  nothing. Rows in `club_event_photos` (no direct access), through `dinner_photos`, `admin_add_dinner_photo`,
+  `admin_update_dinner_photo` and `admin_delete_dinner_photo`. Links to the files expire after 10 minutes.
+- If a dinner is ever deleted in the SQL editor, its photo rows go with it; delete its folder in Supabase
+  Storage (`dinner-photos/<club slug>/<dinner id>/`) by hand.
+
 #### Find me, Directions and Copy address (all maps)
 
 - **Find me**: a round button under the zoom buttons, on the Recos map (Recos and Events) and on both public dinner
@@ -574,6 +593,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 
 | File | What it adds |
 | --- | --- |
+| `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
 | `migrations/028_dinner_voting.sql` | Step 28: admins edit dinner ratings (`admin_save_ratings`, `admin_event_ratings`, log table `club_event_rating_log`) and attendees vote anonymously (`club_events.voting_status` / `voters_count`, tables `dinner_ballots` and `dinner_voter_marks`, functions `dinner_voting_state`, `voting_open_dinners`, `cast_dinner_vote`, `admin_set_voting`, `admin_close_voting`, `admin_recompute_from_ballots`). `admin_event_answers` and `admin_club_events` gain columns (dropped and re-created). Nothing deleted. |
 | `migrations/014_directory_details.sql` | Step 14: directory details per club card (member number, club role, occupation, other clubs, home address and a "show address" box), `is_godson` on brigadier group members (godfather / godson pairs), and `directory()` returning these fields and each card's related members with relation codes. Adds columns and replaces functions; no data changed. |
@@ -867,6 +887,22 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 30: dinner photos
+
+Ran: on a local copy of the database (36 checks, including the storage rules with guessed paths) and the
+pages in Chromium with a fake server (47 checks, English and French; a phone photo with GPS data comes out
+as a clean 1600 px JPEG). To do: live, after running `030_dinner_photos.sql`.
+
+- [ ] **Add**: as an admin, Manage dinners > Photos on a past dinner: add two phone photos at once; both
+  appear, the first marked Cover. A PDF or text file is refused with its own line.
+- [ ] **Caption and order**: type a caption, leave the field ("Caption saved"); move the second up: it becomes
+  the cover.
+- [ ] **Members**: on the map, open that dinner's card: the thumbnails are at the bottom; tap one, swipe,
+  close. A dinner without photos shows nothing extra.
+- [ ] **Privacy**: a member of a partner club (e.g. Les Ronds for a Nines dinner) sees no photos on the card.
+- [ ] **Delete**: delete a photo; it disappears for members, and its file is gone from the bucket in Supabase
+  Storage.
 
 #### Step 28: dinner ratings on the site and the attendees' vote
 
