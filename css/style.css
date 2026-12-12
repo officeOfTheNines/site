@@ -1736,3 +1736,62 @@ input.vote-number.is-invalid { border-color: var(--danger); }
 .votes-table th, .votes-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
 .votes-table th:first-child, .votes-table td:first-child { text-align: left; }
 .votes-table th { color: var(--muted); font-weight: 500; }
+
+/* ---- Dinner dashboard (members/dinner-admin.html) ---- */
+main:has(.dash) { max-width: 1200px; }
+.dash .button, .dash .button.small, .dash .button.link, .dash input[type="text"] { min-height: var(--touch); }
+.dash-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; justify-content: space-between; margin: 8px 0 16px; }
+.dash-title h1 { margin: 0 0 6px; }
+.dash-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.dash-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+.dash-tile { min-height: 64px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 8px 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; }
+.dash-tile:hover { border-color: var(--brass); }
+.dash-tile:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.dash-tile[aria-checked="true"] { border-color: var(--brass); background: var(--brass); color: var(--on-brass); }
+.dash-tile-n { font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
+.dash-tile-label { font-size: 0.8rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.dash-cols { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.dash-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.dash-col > * { min-width: 0; }
+.dash-col-main { flex: 3 1 420px; }
+.dash-col-side { flex: 2 1 340px; }
+.dash-card { margin: 0; }
+.dash-card h2 { margin-top: 0; }
+.dash-chase { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.dash-chase p { margin: 0; }
+.dash-table-wrap { overflow-x: auto; margin: 8px 0; }
+.dash-replies { border-collapse: collapse; width: 100%; }
+.dash-replies th, .dash-replies td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.dash-replies th { color: var(--muted); font-weight: 500; font-size: 0.85rem; }
+.dash-replies .reply-meta { display: block; }
+.dash-replies .vote-flag { margin-left: 0; white-space: nowrap; }
+.dash-change { text-align: right; }
+.dash-change-row td { background: var(--page); }
+.dash-change-row p { margin: 0 0 6px; }
+.dash-change-row .row-actions { justify-content: flex-start; }
+.dash-voting-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.dash-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-bottom: 12px; }
+.dash-bar-fill { height: 100%; width: 0; background: var(--brass); }
+.dash-card .row-actions { justify-content: flex-start; align-items: center; }
+.dash-boxes { display: grid; gap: 10px; margin: 10px 0; }
+.dash-sub { font-weight: 600; margin: 12px 0 0; }
+.dash-brig { margin: 12px 0 0; }
+.votes-table tr.is-added td { background: rgba(200, 163, 95, 0.12); }
+.votes-table tr.votes-average td { font-weight: 600; border-top: 2px solid var(--border); }
+.vote-tag { display: inline-block; margin-left: 6px; font-family: var(--font-body); letter-spacing: 0; font-size: 0.75rem; color: var(--brass); }
+.status-badge.status-edited { border-color: var(--brass); color: var(--text); background: rgba(200, 163, 95, 0.2); }
+.dash-details { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 12px; }
+.dash-details dt { color: var(--muted); }
+.dash-details dd { margin: 0; }
+.dash-photos { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.dash-photos .photo-thumb { width: 100%; height: auto; aspect-ratio: 1; }
+.dinner-admin-link { float: right; margin-top: -6px; }
+#ratings-warning p { margin: 0 0 4px; }
+@media (max-width: 480px) {
+  .dash-tile-n { font-size: 1.25rem; }
+  .dash-tile-label { font-size: 0.72rem; }
+  .dash-replies th, .dash-replies td { padding: 6px 4px; }
+}
+.dash .message.warning { background: rgba(200, 163, 95, 0.12); }

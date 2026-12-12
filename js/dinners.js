@@ -12,12 +12,15 @@
 //   force / clear an answer ......... admin_set_answer(dinner, member, answer or null)
 //   past dinners: who attended ...... admin_past_attendee_options(dinner); save: admin_save_past_attendees(dinner, ids)
 //   ratings (today and past) ........ admin_event_ratings(dinner); save: admin_save_ratings(dinner, {code: value})
-//   "Load ratings from votes" ....... admin_vote_averages(dinner): fills the form (3 votes or more); nothing saved
+//   "Load ratings from votes" ....... admin_vote_averages(dinner): fills the form (any number of votes); nothing saved
 //   "Show votes" .................... admin_dinner_votes(dinner): each vote number and its scores, on demand (no names)
 //   photos (today and past) ......... dinner_photos(dinner); add: upload + admin_add_dinner_photo (js/dinner-photos.js);
 //                                     caption / order: admin_update_dinner_photo; delete: admin_delete_dinner_photo + the file
-//   attendees' vote ................. admin_set_voting(dinner, true); admin_close_voting(dinner, overwrite)
-//                                     (the count "7 of 10 voted" comes from admin_event_ratings; never any scores)
+//   attendees' vote ................. admin_set_voting(dinner, true / false): open, close, reopen; never touches ratings
+//                                     (the count "7 of 10 voted" comes from admin_event_ratings)
+// The dinner dashboard (dinner-admin.html, "Open" on a card) shows all of this on one screen; helpers shared
+// with it are in js/dinner-admin-core.js. ?edit=<dinner> and ?photos=<dinner> open those views directly and
+// go back to the dashboard.
 // Nothing else is ever deleted from here (saving attendees takes the people left out off that dinner's list).
 (function () {
   'use strict';
@@ -30,6 +33,7 @@
 
   var client = N.client;
   var el = N.el;
+  var DA = window.NinesDinnerAdmin;
   var fr = N.lang === 'fr';
   var T = function (s) { return window.NinesI18n ? window.NinesI18n.translate(s) : s; };
   var STATUS_TEXT = { not_open: 'Not open', open: 'Open', closed: 'Closed' };
@@ -38,6 +42,10 @@
   var club = null;
   var tz = 'Europe/London';
   var clubSlug = null;
+  var brigadiersVote = false;  // clubs.brigadiers_vote
+  var params = new URLSearchParams(window.location.search);
+  var deepLink = params.get('edit') ? 'edit' : params.get('photos') ? 'photos' : null;   // opened from the dashboard
+  var deepId = params.get('edit') || params.get('photos');
   var events = [];
   var groups = [];
   var members = [];          // [{ id, name }] of the club, for a new brigadier group
@@ -74,7 +82,11 @@
   function showStatus(text) { errorBox.textContent = ''; statusBox.textContent = text || ''; }
   function fail(prefix, error) { showError(prefix + ' ' + N.friendlyError(error)); }
 
+  function dashboardUrl(eventId) {
+    return 'dinner-admin.html?club=' + encodeURIComponent(club.id) + '&dinner=' + encodeURIComponent(eventId);
+  }
   function show(view) {
+    if (view === 'list' && deepLink && deepId) { window.location.assign(dashboardUrl(deepId)); return; }
     Object.keys(views).forEach(function (k) { views[k].hidden = k !== view; });
     if (view !== 'ratings') stopVotingRefresh();
     addButton.hidden = view !== 'list';
@@ -86,18 +98,8 @@
 
   // ---- Dates and times (dinners have a date only; the deadline is a time in the club's time zone) ----
 
-  var dayFormat = new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  function dayText(iso) {
-    var p = String(iso).split('-').map(Number);
-    return dayFormat.format(new Date(p[0], p[1] - 1, p[2]));
-  }
-  function zoneParts(date) {
-    var out = {};
-    new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(date).forEach(function (x) { out[x.type] = x.value; });
-    return out;
-  }
-  function clubToday() { var p = zoneParts(new Date()); return p.year + '-' + p.month + '-' + p.day; }
+  var D = DA.dates(function () { return tz; });
+  var dayText = D.dayText, zoneParts = D.zoneParts, clubToday = D.clubToday, stampText = D.stampText;
   // timestamptz -> "YYYY-MM-DDTHH:MM" in the club's time zone (for <input type="datetime-local">)
   function toClubInput(ts) {
     if (!ts) return '';
@@ -115,10 +117,6 @@
       guess += wanted - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
     }
     return new Date(guess).toISOString();
-  }
-  function stampText(ts) {
-    if (!ts) return '';
-    return new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { timeZone: tz, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts));
   }
   function names(list) { return (list || []).join(' & '); }
 
@@ -148,7 +146,7 @@
     });
   }
 
-  function votedText(d) { return d.voted_count + ' of ' + d.eligible_count + ' voted'; }
+  var votedText = DA.votedText;
   var VOTING_TEXT = { open: 'Voting open', closed: 'Voting closed' };
 
   function renderEvents() {
@@ -170,6 +168,7 @@
   }
 
   function eventCard(ev, upcoming) {
+    var openLink = el('a', { className: 'button', href: dashboardUrl(ev.event_id), text: 'Open' });
     var repliesButton = el('button', { type: 'button', className: 'button secondary', text: 'Replies' });
     repliesButton.addEventListener('click', function () { openReplies(ev); });
     var editButton = el('button', { type: 'button', className: 'button secondary', text: 'Edit' });
@@ -212,7 +211,7 @@
         count('No answer', ev.no_answer === undefined ? '…' : String(ev.no_answer), ev.event_id)
       ]) : el('ul', { className: 'admin-dinner-counts' }, [count('Attendees', String(ev.attending || 0))]),
       votingLine,
-      el('div', { className: 'row-actions' }, [ratingsButton, photosButton, attendeesButton, repliesButton, editButton])
+      el('div', { className: 'row-actions' }, [openLink, ratingsButton, photosButton, attendeesButton, repliesButton, editButton])
     ]);
   }
 
@@ -367,7 +366,7 @@
 
   // ---- 3. Replies ----
 
-  function answerText(a) { return a === 'attending' ? 'Attending' : a === 'not_attending' ? 'Not attending' : 'No answer yet'; }
+  var answerText = DA.answerText;
 
   async function openReplies(ev) {
     replies.event = ev;
@@ -397,7 +396,7 @@
 
   // the Voted flag: only once voting has been opened for this dinner
   function votingStarted() { return replies.event && replies.event.voting_status && replies.event.voting_status !== 'not_open'; }
-  function notVotedYet(r) { return r.answer === 'attending' && r.is_member && !r.is_brigadier && !r.has_voted; }
+  function notVotedYet(r) { return DA.notVotedYet(r, brigadiersVote); }
 
   function renderReplies() {
     var rows = replies.rows;
@@ -439,7 +438,7 @@
       if (r.set_by) meta.push(el('span', { text: r.set_by === 'admin' ? 'Set by an admin (locked)' : 'Set by the member' }));
       var vote = null;
       if (started && r.answer === 'attending') {
-        vote = r.is_brigadier ? el('span', { className: 'vote-flag vote-brigadier', text: 'Brigadier, not voting' })
+        vote = DA.brigadierOut(r, brigadiersVote) ? el('span', { className: 'vote-flag vote-brigadier', text: 'Brigadier, not voting' })
           : r.has_voted ? el('span', { className: 'vote-flag vote-done', text: 'Voted' })
           : el('span', { className: 'vote-flag vote-missing', text: 'Not voted yet' });
       } else if (started && r.has_voted) {
@@ -470,24 +469,7 @@
 
   // CSV of the replies, built in the browser (nothing leaves the page)
   document.getElementById('replies-csv').addEventListener('click', function () {
-    var cell = function (v) {
-      v = v == null ? '' : String(v);
-      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
-      return /[",;\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-    };
-    var started = votingStarted();
-    var head = ['Member', 'Answer', 'Answered', 'Set by', 'Still a member'].concat(started ? ['Voted'] : []).map(T);
-    var lines = [head.map(cell).join(';')];
-    replies.rows.forEach(function (r) {
-      var row = [r.display_name, r.answer ? T(answerText(r.answer)) : '', stampText(r.last_changed_at), r.set_by ? T(r.set_by === 'admin' ? 'Admin' : 'Member') : '', T(r.is_member ? 'Yes' : 'No')];
-      if (started) row.push(r.answer !== 'attending' ? '' : r.is_brigadier ? T('Brigadier, not voting') : T(r.has_voted ? 'Yes' : 'No'));
-      lines.push(row.map(cell).join(';'));
-    });
-    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    var a = el('a', { href: URL.createObjectURL(blob), download: 'replies-' + replies.event.event_date + '.csv' });
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    DA.downloadRepliesCsv(replies.rows, { started: votingStarted(), brigadiersVote: brigadiersVote, stampText: stampText, date: replies.event.event_date });
   });
 
   // ---- 4. Ratings and the attendees' vote (today's dinner and past ones) ----
@@ -529,13 +511,8 @@
   ratingsLink.addEventListener('click', function () { if (editing) openRatings(editing); });
 
   function stopVotingRefresh() { if (rt.timer) { clearInterval(rt.timer); rt.timer = null; } }
-  function decimal(n) { return n == null ? '0' : String(Number(n)); }   // not rated yet: starts at 0
-  function scoreText(n) { return n == null ? '–' : Number(n).toLocaleString(fr ? 'fr-FR' : 'en-GB', { maximumFractionDigits: 2 }); }
-  function readNumber(input) {
-    var v = input.value.trim().replace(',', '.');
-    if (v === '') return null;
-    return /^\d+(\.\d{1,2})?$/.test(v) ? Number(v) : NaN;
-  }
+  var decimal = DA.decimal, scoreText = DA.scoreText, overallOf = DA.overallOf;
+  function readNumber(input) { return DA.readNumber(input.value); }
 
   async function openRatings(ev) {
     rt.event = ev;
@@ -573,11 +550,10 @@
       ]);
     }));
     updateOverall();
-    // "Load ratings from votes": phone votes, 3 or more (fewer would show one member's vote)
+    // "Load ratings from votes": the averages of the current votes, any number
     var n = d.ballot_count || 0;
     loadBox.hidden = n === 0;
-    loadButton.disabled = n < 3;
-    loadNote.textContent = n < 3 ? 'At least 3 votes are needed to load averages (' + n + ' so far).' : n + ' votes on phones.';
+    loadNote.textContent = n === 1 ? '1 vote' : n + ' votes';
   }
 
   // the club's Overall: sum(weight x score) / sum(weights), only when every weighted score is there
@@ -585,17 +561,6 @@
     var out = {};
     ratingsFields.querySelectorAll('input[data-code]').forEach(function (i) { out[i.dataset.code] = readNumber(i); });
     return out;
-  }
-  function overallOf(values, weights) {
-    var sum = 0, total = 0, ok = true;
-    Object.keys(weights || {}).forEach(function (k) {
-      var w = Number(weights[k]);
-      if (!(w > 0)) return;
-      var v = values[k];
-      if (v == null || isNaN(v)) { ok = false; return; }
-      sum += w * v; total += w;
-    });
-    return ok && total > 0 ? Math.round(sum / total * 100) / 100 : null;
   }
   function updateOverall() { ratingsOverall.textContent = scoreText(overallOf(formValues(), rt.data && rt.data.weights)); }
 
@@ -623,7 +588,8 @@
   function renderVoting() {
     var d = rt.data, st = d.voting_status;
     stopVotingRefresh();
-    votingOpen.hidden = st !== 'not_open' || !d.can_edit;
+    votingOpen.hidden = st === 'open' || !d.can_edit;
+    votingOpen.textContent = T(st === 'closed' ? 'Reopen voting' : 'Open voting');
     votingClose.hidden = st !== 'open';
     votingRefresh.hidden = st !== 'open';
     votingChase.hidden = st === 'not_open';
@@ -636,7 +602,7 @@
       votingCount.textContent = votedText(d);
       rt.timer = setInterval(function () { if (!document.hidden) loadRatings(false); }, 20000);
     } else {
-      votingState.textContent = T('Voting is closed. The averages were saved.');
+      votingState.textContent = T('Voting is closed. You can reopen it.');
       votingCount.textContent = d.voters_count === 1 ? '1 vote' : (d.voters_count || 0) + ' votes';
     }
   }
@@ -677,7 +643,7 @@
   });
 
   votingOpen.addEventListener('click', async function () {
-    if (!window.confirm(T('Open voting for this dinner? Members who attended can then vote on their phone.'))) return;
+    if (rt.data.voting_status !== 'closed' && !window.confirm(T('Open voting for this dinner? Members who attended can then vote on their phone.'))) return;
     votingOpen.disabled = true;
     var r = await client.rpc('admin_set_voting', { p_event: rt.event.event_id, p_open: true });
     votingOpen.disabled = false;
@@ -687,22 +653,16 @@
     loadEvents();
   });
 
+  // Close only changes the status: the ratings are saved with "Save ratings"
   votingClose.addEventListener('click', async function () {
-    if (!window.confirm(T('Close voting and save the averages as this dinner\'s ratings? Voting stops. This cannot be undone.'))) return;
+    if (!window.confirm(T('Close voting? The ratings are not changed. You can reopen it.'))) return;
     votingClose.disabled = true;
-    try {
-      var r = await client.rpc('admin_close_voting', { p_event: rt.event.event_id, p_overwrite: false });
-      if (r.error && r.error.hint === 'overwrite') {
-        if (!window.confirm(T('This dinner already has ratings. Replace them with the averages of the votes?'))) return;
-        r = await client.rpc('admin_close_voting', { p_event: rt.event.event_id, p_overwrite: true });
-      }
-      if (r.error) { fail('Could not close voting.', r.error); return; }
-      showStatus('Voting closed. The averages are saved.');
-      await loadRatings(true);
-      loadEvents();
-    } finally {
-      votingClose.disabled = false;
-    }
+    var r = await client.rpc('admin_set_voting', { p_event: rt.event.event_id, p_open: false });
+    votingClose.disabled = false;
+    if (r.error) { fail('Could not close voting.', r.error); return; }
+    showStatus('Voting closed.');
+    await loadRatings(false);
+    loadEvents();
   });
 
   // ---- 5. Photos (today's dinner and past ones) ----
@@ -926,13 +886,20 @@
     var c = await client.from('clubs').select('timezone, slug').eq('id', club.id).maybeSingle();
     if (!c.error && c.data && c.data.timezone) tz = c.data.timezone;
     if (!c.error && c.data && c.data.slug) clubSlug = c.data.slug;
+    var bv = await client.from('clubs').select('brigadiers_vote').eq('id', club.id).maybeSingle();   // step 32
+    brigadiersVote = !bv.error && !!(bv.data && bv.data.brigadiers_vote);
     document.getElementById('deadline-hint').textContent = T('Date and time in the club\'s time zone:') + ' ' + tz.replace('_', ' ') + '.';
     N.setText('[data-slot="club-name"]', club.name);
     N.renderClubPicker(document.getElementById('club-picker'), club);
     if (!club.isHome) document.title = 'Dinners: ' + club.name + ' · The Nines';
     N.showState('ready');
-    show('list');
+    if (!deepLink) show('list');
     await Promise.all([loadGroups(), loadMembers()]);
     await loadEvents();
+    if (deepLink) {
+      var ev = events.find(function (e) { return e.event_id === deepId; });
+      if (!ev) { deepLink = null; show('list'); return; }
+      if (deepLink === 'edit') openForm(ev); else openPhotos(ev);
+    }
   });
 })();
