@@ -5237,7 +5237,6 @@ declare
   me uuid := public.current_profile_id();
   ballot jsonb;
   new_code text;
-  all_ballots jsonb;
   tries integer := 0;
 begin
   -- one vote at a time per dinner (and the status cannot change under us)
@@ -5280,15 +5279,7 @@ begin
     end if;
   end loop;
 
-  -- rewrite every ballot of the dinner, in random order, with the new one among them: all ballots then
-  -- share this transaction and the physical order says nothing about who voted last
-  select coalesce(jsonb_agg(jsonb_build_object('code', b.code, 'scores', b.scores)), '[]'::jsonb)
-         || jsonb_build_array(jsonb_build_object('code', new_code, 'scores', ballot))
-    into all_ballots
-  from public.dinner_ballots b where b.event_id = p_event;
-  delete from public.dinner_ballots b where b.event_id = p_event;
-  insert into public.dinner_ballots (event_id, code, scores)
-    select p_event, x->>'code', x->'scores' from jsonb_array_elements(all_ballots) x order by random();
+  insert into public.dinner_ballots (event_id, code, scores) values (p_event, new_code, ballot);
 
   return new_code;
 end;

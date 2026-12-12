@@ -379,10 +379,9 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   already had ratings, the page asks before replacing them. Ratings can still be corrected by hand afterwards.
 - **Anonymity**: `dinner_voter_marks` (dinner, member) says who voted; `dinner_ballots` (dinner, vote number,
   scores) holds the votes. Neither has a timestamp or a serial number, nothing links them, and the site cannot
-  read either table. Each vote rewrites all the dinner's ballots in random order, so the row order and the
-  transaction ids do not show which ballot came last. What it does not protect against: someone with full
-  database access reading old row versions before Postgres cleans them up, or the database's own write log
-  and backups. Marks and ballots are kept (decided by JB). Do not turn on statement logging for these calls.
+  read either table. Someone with full database access could still pair a mark with its ballot from
+  Postgres's own row information (both are written in the same step); JB accepts that. Marks and ballots
+  are kept (decided by JB).
 - **Correcting one vote** (exceptional, SQL editor): the member gives their vote number, then
 
   ```sql
@@ -867,7 +866,7 @@ server (English and French, phone). To do: live, after running `025_partner_club
 
 #### Step 28: dinner ratings on the site and the attendees' vote
 
-Ran: on a local copy of the database (72 checks: fresh schema.sql, and main's schema then 028 twice; The Nines
+Ran: on a local copy of the database (71 checks: fresh schema.sql, and main's schema then 028 twice; The Nines
 on 10 with an extra criterion, Les Ronds on 20) and the pages in Chromium with a fake server (85 checks,
 English and French, 390 px). To do: live, after running `028_dinner_voting.sql`.
 
