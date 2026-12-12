@@ -2,7 +2,8 @@
 //   "Recent activity": recos and comments by others, from activity_feed(scope, club), with four views:
 //                      [current club] = members of the current club; Partners = recos the clubs that
 //                      partner with it shared (Partners or All visible level; hidden when it has no
-//                      partners); All = All visible recos of any club; Following. A caption says which.
+//                      partners); All = every reco the member may see, from any club; Following.
+//                      A caption says which.
 //                      Flat list: round avatar (photo when the viewer shares a club with the author,
 //                      initials otherwise), name, club tag (not in the club view), reco count, then
 //                      "added Restaurant", postcode and date, and the description.
@@ -141,12 +142,12 @@
   }
 
   // ---- The four views ----
-  // club = members of the current club; partners = what its partner clubs shared; all = All visible
-  // recos of any club; following. The database scope for each, and the choice remembered per member.
+  // club = members of the current club; partners = what its partner clubs shared; all = every reco the
+  // member may see (their clubs, partners, All visible recos of any club); following. The database scope for each, and the choice remembered per member.
   var VIEWS = [
     { key: 'club', scope: 'my_clubs' },
     { key: 'partners', scope: 'partner_clubs', label: 'Partners' },
-    { key: 'all', scope: 'all', label: 'All' },
+    { key: 'all', scope: 'visible', label: 'All' },
     { key: 'following', scope: 'following', label: fr ? 'Suivis' : 'Following', own: true }
   ];
   function viewKey(userId) { return 'nines.feed.' + (userId || 'anyone'); }
@@ -169,7 +170,7 @@
     if (view === 'club') parts = [el('span', { text: 'Recos from members of' }), ' ', el('span', { 'data-no-i18n': true, text: clubName })];
     else if (view === 'partners') parts = [el('span', { text: 'Shared by partner clubs:' }), ' ',
       el('span', { 'data-no-i18n': true, text: partners.map(function (p) { return p.name; }).join(', ') })];
-    else if (view === 'all') parts = [el('span', { text: 'Recos any club has made visible to all clubs' })];
+    else if (view === 'all') parts = [el('span', { text: 'Every reco you can see, from any club' })];
     else parts = [el('span', { text: 'Members you follow, from any club you can see' })];
     node.replaceChildren.apply(node, parts.map(function (p) { return typeof p === 'string' ? document.createTextNode(p) : p; }));
   }

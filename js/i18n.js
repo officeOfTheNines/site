@@ -513,7 +513,7 @@
     'No activity yet.': 'Aucune activité pour l’instant.',
     'Recos from members of': 'Recos des membres de',
     'Shared by partner clubs:': 'Partagées par les clubs partenaires :',
-    'Recos any club has made visible to all clubs': 'Recos qu’un club a rendues visibles par tous',
+    'Every reco you can see, from any club': 'Toutes les recos que vous pouvez voir, de tous les clubs',
     'Members you follow, from any club you can see': 'Les membres que vous suivez, dans tous les clubs visibles',
     'Add the first reco': 'Ajoutez la première reco',
     'You have not added any recos yet.': 'Vous n’avez encore ajouté aucune reco.',
