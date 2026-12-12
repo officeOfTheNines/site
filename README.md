@@ -378,15 +378,15 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   criterion (2 decimals) to the dinner, sets `voters_count` and closes the vote for good. If the dinner
   already had ratings, the page asks before replacing them. Ratings can still be corrected by hand afterwards.
 - **Anonymity**: `dinner_voter_marks` (dinner, member) says who voted; `dinner_ballots` (dinner, vote number,
-  scores) holds the votes. Neither has a timestamp or a serial number, nothing links them, and the site cannot
+  category, score) holds the votes, one row per criterion, so extra criteria need nothing new. Neither has a timestamp or a serial number, nothing links them, and the site cannot
   read either table. Someone with full database access could still pair a mark with its ballot from
   Postgres's own row information (both are written in the same step); JB accepts that. Marks and ballots
   are kept (decided by JB).
 - **Correcting one vote** (exceptional, SQL editor): the member gives their vote number, then
 
   ```sql
-  update public.dinner_ballots set scores = scores || '{"food": 7}'
-  where event_id = 'DINNER-ID' and code = 'XXXX-XXXX';
+  update public.dinner_ballots set score = 7
+  where event_id = 'DINNER-ID' and code = 'XXXX-XXXX' and category = 'food';
   select public.admin_recompute_from_ballots('DINNER-ID');   -- closed dinners only; logged
   ```
 
@@ -866,7 +866,7 @@ server (English and French, phone). To do: live, after running `025_partner_club
 
 #### Step 28: dinner ratings on the site and the attendees' vote
 
-Ran: on a local copy of the database (71 checks: fresh schema.sql, and main's schema then 028 twice; The Nines
+Ran: on a local copy of the database (73 checks: fresh schema.sql, and main's schema then 028 twice; The Nines
 on 10 with an extra criterion, Les Ronds on 20) and the pages in Chromium with a fake server (85 checks,
 English and French, 390 px). To do: live, after running `028_dinner_voting.sql`.
 

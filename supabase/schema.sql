@@ -4858,14 +4858,17 @@ create policy club_event_rating_log_admins on public.club_event_rating_log
   for select to authenticated
   using (public.is_admin(public.club_event_club(event_id)));
 
--- The votes. No member, no timestamp, no serial id.
+-- The votes: one row per vote number and criterion (food, wine, vibe, then the club's extra codes).
+-- No member, no timestamp, no serial id.
 create table if not exists public.dinner_ballots (
   event_id  uuid not null references public.club_events (id) on delete cascade,
   code      text not null,
-  scores    jsonb not null,
-  primary key (event_id, code),
+  category  text not null,
+  score     numeric(5,2) not null,
+  primary key (event_id, code, category),
   constraint dinner_ballots_code check (code ~ '^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$'),
-  constraint dinner_ballots_scores check (jsonb_typeof(scores) = 'object')
+  constraint dinner_ballots_category check (category ~ '^[a-z_]{1,30}$'),
+  constraint dinner_ballots_score check (score >= 0)
 );
 alter table public.dinner_ballots enable row level security;
 revoke all on table public.dinner_ballots from public, anon, authenticated;
@@ -5040,14 +5043,13 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(jsonb_object_agg(d.code, avg_v), '{}'::jsonb)
-  from public.club_events e
-  cross join lateral public.dinner_criteria(e.club_id) d
-  cross join lateral (select round(avg((b.scores->>d.code)::numeric), 2) as avg_v
-                      from public.dinner_ballots b
-                      where b.event_id = e.id and b.scores ? d.code
-                        and jsonb_typeof(b.scores->d.code) = 'number') a
-  where e.id = p_event and a.avg_v is not null;
+  select coalesce(jsonb_object_agg(a.category, a.avg_v), '{}'::jsonb)
+  from (select b.category, round(avg(b.score), 2) as avg_v
+        from public.club_events e
+        join public.dinner_ballots b on b.event_id = e.id
+        where e.id = p_event
+          and exists (select 1 from public.dinner_criteria(e.club_id) d where d.code = b.category)
+        group by b.category) a;
 $$;
 
 -- A random vote number, XXXX-XXXX, from 31 characters without 0/O, 1/I/L. The random bytes come from
@@ -5141,7 +5143,7 @@ begin
     'voting_status', ev.voting_status,
     'voters_count', ev.voters_count,
     'voted_count', (select count(*)::integer from public.dinner_voter_marks m where m.event_id = p_event),
-    'ballot_count', (select count(*)::integer from public.dinner_ballots b where b.event_id = p_event),
+    'ballot_count', (select count(distinct b.code)::integer from public.dinner_ballots b where b.event_id = p_event),
     'eligible_count', public.dinner_eligible_count(p_event));
 end;
 $$;
@@ -5235,7 +5237,6 @@ declare
   club integer;
   status text;
   me uuid := public.current_profile_id();
-  ballot jsonb;
   new_code text;
   tries integer := 0;
 begin
@@ -5266,10 +5267,7 @@ begin
     raise exception 'You have already voted for this dinner.' using errcode = '23505';
   end;
 
-  -- the ballot: numbers only, in the club's criteria
-  select jsonb_object_agg(d.code, round((p_scores->>d.code)::numeric, 2))
-    into ballot
-  from public.dinner_criteria(club) d;
+  -- the ballot: a new vote number, then one row per criterion
   loop
     new_code := public.dinner_new_code();
     exit when not exists (select 1 from public.dinner_ballots b where b.event_id = p_event and b.code = new_code);
@@ -5279,7 +5277,9 @@ begin
     end if;
   end loop;
 
-  insert into public.dinner_ballots (event_id, code, scores) values (p_event, new_code, ballot);
+  insert into public.dinner_ballots (event_id, code, category, score)
+    select p_event, new_code, d.code, round((p_scores->>d.code)::numeric, 2)
+    from public.dinner_criteria(club) d;
 
   return new_code;
 end;
@@ -5342,7 +5342,7 @@ begin
   if status <> 'open' then
     raise exception 'Voting is not open for this dinner.' using errcode = '22023';
   end if;
-  select count(*)::integer into ballots from public.dinner_ballots b where b.event_id = p_event;
+  select count(distinct b.code)::integer into ballots from public.dinner_ballots b where b.event_id = p_event;
   if ballots < 3 then
     raise exception 'At least 3 votes are needed to close voting (% so far).', ballots using errcode = '22023';
   end if;
@@ -5380,8 +5380,12 @@ begin
   if status <> 'closed' then
     raise exception 'Only a dinner whose voting is closed can be recomputed.' using errcode = '22023';
   end if;
-  select count(*)::integer into ballots from public.dinner_ballots b where b.event_id = p_event;
-  perform public.dinner_check_scores(club, b.scores, false) from public.dinner_ballots b where b.event_id = p_event;
+  select count(distinct b.code)::integer into ballots from public.dinner_ballots b where b.event_id = p_event;
+  -- a vote corrected in SQL must still fit the club's scale
+  if exists (select 1 from public.dinner_ballots b join public.clubs c on c.id = club
+             where b.event_id = p_event and b.score > c.rating_scale) then
+    raise exception 'A vote for this dinner is above the club''s scale. Correct it first.' using errcode = '22023';
+  end if;
   result := public.dinner_write_ratings(p_event, public.dinner_ballot_averages(p_event), 'recompute');
   update public.club_events set voters_count = ballots where id = p_event;
   return jsonb_build_object('ratings', result, 'voters_count', ballots, 'overall', public.dinner_overall(p_event));
