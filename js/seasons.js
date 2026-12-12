@@ -30,6 +30,8 @@
   var errorNode = document.getElementById('seasons-error');
   var dialog = document.getElementById('open-map-dialog');
   var clubId = null;
+  var isAdmin = false;     // admin of the current club: the dinner dialog offers "Admin view"
+  var myAccess = null;
   var sortBy = {};       // season key -> score key, or nothing (date order)
   var openSeasons = {};  // season key -> true/false, what the member chose (kept across a club reload)
 
@@ -69,6 +71,12 @@
 
   function askOpen(d) {
     document.getElementById('open-map-venue').textContent = d.venue_name + ' · ' + monthOf(d);
+    // admins of this club (and super admins): also the dinner's dashboard
+    var adminLink = document.getElementById('open-admin');
+    if (adminLink) {
+      adminLink.hidden = !isAdmin;
+      adminLink.href = 'dinner-admin.html?club=' + encodeURIComponent(clubId) + '&dinner=' + encodeURIComponent(d.event_id);
+    }
     dialog.returnValue = '';
     dialog.onclose = function () {
       if (dialog.returnValue !== 'confirm') return;
@@ -178,6 +186,7 @@
     var sw = window.NinesClubSwitch;
     var club = sw ? sw.get() : null;
     clubId = club && club.club_id ? club.club_id : N.clubId;
+    isAdmin = club ? club.role === 'admin' : !!(myAccess && myAccess.role === 'admin');
     N.setText('[data-slot="club-name"]', (club && club.name) || N.clubName);
     statusNode.textContent = 'Loading the dinners…';
     var result = await N.client.rpc('club_dinner_map', { p_club: clubId });
@@ -193,6 +202,7 @@
 
   N.guardMembersPage().then(async function (access) {
     if (!access) return;
+    myAccess = access;
     N.showState('ready');
     if (window.NinesVote) window.NinesVote.start(access, document.getElementById('vote-cta'));
     if (window.NinesClubSwitch) window.NinesClubSwitch.onChange(function () { openSeasons = {}; load(); });

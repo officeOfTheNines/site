@@ -110,6 +110,11 @@
     }
 
     section.appendChild(el('h2', { className: 'dinner-heading', text: 'Next dinner' }));
+    // admins of this club (and super admins): the dinner's dashboard
+    if (club.role === 'admin' && row.event_id) {
+      section.appendChild(el('a', { className: 'button link dinner-admin-link', 'data-admin-only': true,
+        href: 'dinner-admin.html?club=' + encodeURIComponent(club.club_id) + '&dinner=' + encodeURIComponent(row.event_id), text: 'Admin view' }));
+    }
     var head = el('div', { className: 'dinner-head-row' }, [
       el('p', { className: 'dinner-date', 'data-no-i18n': true, text: dayText(row.event_date) })
     ]);

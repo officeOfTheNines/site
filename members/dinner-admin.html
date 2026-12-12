@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bfblobnjrhcacwoqszwh.supabase.co; connect-src https://bfblobnjrhcacwoqszwh.supabase.co wss://bfblobnjrhcacwoqszwh.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <title>Dinner dashboard · The Nines</title>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="apple-touch-icon" href="../favicon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body aria-busy="true">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-nav="dinners"></header>
+
+  <main id="main">
+    <noscript>
+      <p class="message error">This page needs JavaScript.</p>
+    </noscript>
+
+    <div data-state="loading" class="loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Checking your access…</span>
+    </div>
+
+    <section data-state="denied" class="panel" hidden aria-labelledby="denied-heading">
+      <h1 id="denied-heading">Not on the member list</h1>
+      <p>Your email is not on the member list. Please contact the office.</p>
+      <p class="muted">Signed in as <span data-slot="denied-email"></span></p>
+      <button type="button" class="button" data-action="sign-out">Sign out</button>
+    </section>
+
+    <section data-state="error" class="panel" hidden aria-labelledby="error-heading">
+      <h1 id="error-heading">Something went wrong</h1>
+      <p class="message error" role="alert" data-slot="error-message"></p>
+      <div class="actions">
+        <a class="button" href="dinners.html">All dinners</a>
+        <button type="button" class="button secondary" data-action="sign-out">Sign out</button>
+      </div>
+    </section>
+
+    <section data-state="not-admin" class="panel" hidden aria-labelledby="not-admin-heading">
+      <h1 id="not-admin-heading">Admins only</h1>
+      <p>This page is for club admins.</p>
+      <a class="button" href="index.html">Go to the member home</a>
+    </section>
+
+    <div data-state="ready" hidden>
+      <div class="dash">
+        <a class="back-link button link" id="dash-back" href="dinners.html">← All dinners</a>
+        <div class="dash-head">
+          <div class="dash-title">
+            <h1 id="dash-title" data-no-i18n>…</h1>
+            <p class="dash-badges">
+              <span class="status-badge" id="dash-replies-badge"></span>
+              <span class="status-badge" id="dash-voting-badge" hidden></span>
+              <span class="muted" id="dash-brigadiers" data-no-i18n></span>
+            </p>
+          </div>
+          <div class="dash-head-actions">
+            <a class="button secondary" id="dash-as-member" href="index.html">View as member</a>
+            <button type="button" class="button secondary" id="dash-close-replies" hidden>Close replies</button>
+          </div>
+        </div>
+
+        <div id="dash-error" class="message error" role="alert"></div>
+        <div id="dash-status" class="message success" role="status" aria-live="polite"></div>
+
+        <div class="dash-tiles" role="radiogroup" aria-label="Show in the replies" id="dash-tiles">
+          <button type="button" role="radio" class="dash-tile" data-filter="attending" aria-checked="false"><span class="dash-tile-n" data-count="attending">–</span><span class="dash-tile-label">Attending</span></button>
+          <button type="button" role="radio" class="dash-tile" data-filter="not_attending" aria-checked="false"><span class="dash-tile-n" data-count="not_attending">–</span><span class="dash-tile-label">Not attending</span></button>
+          <button type="button" role="radio" class="dash-tile" data-filter="none" aria-checked="false"><span class="dash-tile-n" data-count="none">–</span><span class="dash-tile-label">No answer</span></button>
+          <button type="button" role="radio" class="dash-tile" data-filter="not_voted" aria-checked="false"><span class="dash-tile-n" data-count="not_voted">–</span><span class="dash-tile-label">Not voted yet</span></button>
+        </div>
+
+        <div class="dash-cols">
+          <div class="dash-col dash-col-main">
+            <!-- Replies -->
+            <section class="panel dash-card" aria-labelledby="replies-heading">
+              <div class="section-head">
+                <h2 id="replies-heading">Replies</h2>
+                <button type="button" class="button secondary small" id="replies-csv">Export CSV</button>
+              </div>
+              <div class="reply-filter" role="radiogroup" aria-label="Show" id="replies-filter">
+                <button type="button" role="radio" class="toggle-btn" data-filter="all" aria-checked="true">All</button>
+                <button type="button" role="radio" class="toggle-btn" data-filter="attending" aria-checked="false">Attending</button>
+                <button type="button" role="radio" class="toggle-btn" data-filter="not_attending" aria-checked="false">Not attending</button>
+                <button type="button" role="radio" class="toggle-btn" data-filter="none" aria-checked="false">No answer</button>
+                <button type="button" role="radio" class="toggle-btn" data-filter="not_voted" aria-checked="false">Attending, not voted yet</button>
+              </div>
+              <div class="message warning dash-chase" id="dash-chase" hidden>
+                <p id="dash-chase-text"></p>
+                <button type="button" class="button secondary small" id="dash-copy-emails">Copy their emails</button>
+              </div>
+              <div class="dash-table-wrap">
+                <table class="dash-replies">
+                  <thead><tr><th scope="col">Member</th><th scope="col">Answer</th><th scope="col">Vote</th><th scope="col"><span class="visually-hidden">Change</span></th></tr></thead>
+                  <tbody id="replies-body"></tbody>
+                </table>
+              </div>
+              <p class="muted small" id="replies-foot"></p>
+            </section>
+          </div>
+
+          <div class="dash-col dash-col-side">
+            <!-- Voting -->
+            <section class="panel dash-card" aria-labelledby="voting-heading">
+              <h2 id="voting-heading">Voting</h2>
+              <p id="voting-before" class="muted" hidden>Voting can open from the day of the dinner.</p>
+              <div id="voting-body" hidden>
+                <p class="dash-voting-line">
+                  <span class="status-badge" id="voting-badge"></span>
+                  <span id="voting-count" aria-live="polite"></span>
+                </p>
+                <div class="dash-bar" aria-hidden="true"><div class="dash-bar-fill" id="voting-bar"></div></div>
+                <div class="row-actions">
+                  <button type="button" class="button" id="voting-toggle"></button>
+                  <button type="button" class="button secondary" id="votes-show" aria-expanded="false" aria-controls="votes-box">Show votes</button>
+                </div>
+                <p class="muted small">Closing stops new votes and does not touch the ratings: use the Ratings card for that. You can reopen voting. Votes are anonymous: vote numbers and scores only, never names.</p>
+                <div id="votes-box" hidden>
+                  <div class="votes-table-wrap">
+                    <table class="votes-table" id="votes-table"></table>
+                  </div>
+                  <form class="dash-add-vote" id="add-vote-form" novalidate>
+                    <p class="dash-sub">Add a vote (for someone who could not vote)</p>
+                    <div class="dash-boxes" id="add-vote-fields"></div>
+                    <div class="row-actions">
+                      <button type="submit" class="button secondary" id="add-vote">Add vote</button>
+                      <span class="muted small" id="add-vote-note" aria-live="polite"></span>
+                    </div>
+                  </form>
+                  <p class="muted small">Added votes get a negative number (-1, -2, ...), so they are easy to tell from members' votes. They count in the averages, not in "x of y voted". Adding or deleting a vote is logged with your name and the time. To change a vote, delete it and add another.</p>
+                </div>
+              </div>
+              <p class="muted small dash-brig" id="brig-line"></p>
+              <button type="button" class="button link" id="brig-toggle"></button>
+            </section>
+
+            <!-- Ratings -->
+            <section class="panel dash-card" aria-labelledby="ratings-heading">
+              <div class="section-head">
+                <h2 id="ratings-heading">Ratings</h2>
+                <span class="status-badge" id="ratings-source" hidden></span>
+              </div>
+              <p id="ratings-before" class="muted" hidden>Ratings can be given from the day of the dinner.</p>
+              <form id="ratings-form" novalidate hidden>
+                <div class="dash-boxes" id="ratings-fields"></div>
+                <p class="ratings-overall"><span class="count-label">Overall</span> <span class="muted small" id="ratings-weights" data-no-i18n></span> <strong id="ratings-overall" data-no-i18n>–</strong></p>
+                <p class="muted small" id="ratings-help"></p>
+                <div class="message warning" id="ratings-warning" hidden>
+                  <p><strong>These figures do not match the votes</strong></p>
+                  <p id="ratings-diff" data-no-i18n></p>
+                  <p id="ratings-confirm" hidden>Save them anyway? The change is logged with your name and the time.</p>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="button secondary" id="ratings-compute">Compute from votes</button>
+                  <button type="submit" class="button" id="ratings-save">Save ratings</button>
+                  <button type="button" class="button secondary" id="ratings-cancel" hidden>Cancel</button>
+                  <span class="muted small" id="ratings-note" aria-live="polite"></span>
+                </div>
+              </form>
+            </section>
+
+            <!-- Details -->
+            <section class="panel dash-card" aria-labelledby="details-heading">
+              <h2 id="details-heading">Details</h2>
+              <dl class="dash-details" id="details-list"></dl>
+              <a class="button secondary" id="details-edit" href="dinners.html">Edit details</a>
+            </section>
+
+            <!-- Photos -->
+            <section class="panel dash-card" aria-labelledby="photos-heading">
+              <h2 id="photos-heading">Photos</h2>
+              <p id="photos-before" class="muted" hidden>Photos can be added from the day of the dinner.</p>
+              <div id="photos-body" hidden>
+                <ul class="dash-photos" id="photos-grid"></ul>
+                <p class="muted small" id="photos-count"></p>
+                <ul class="photos-uploads" id="photos-uploads" aria-live="polite"></ul>
+                <div class="row-actions">
+                  <label class="button secondary file-button">Add photos<input type="file" id="photos-input" accept="image/*" multiple class="visually-hidden"></label>
+                  <a class="button link" id="photos-manage" href="dinners.html">Captions and order</a>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/club.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/nav.js"></script>
+  <script src="../js/site.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/club-switch.js"></script>
+  <script src="../js/dinner-photos.js"></script>
+  <script src="../js/dinner-admin-core.js"></script>
+  <script src="../js/dinner-admin.js"></script>
+</body>
+</html>

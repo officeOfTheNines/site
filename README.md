@@ -40,6 +40,7 @@ database password anywhere in this repo.
 | `js/season-winners.js` | The season-winner rule (highest score of each season in one category, ties included), with no dependencies so any map can use it. |
 | `js/dinner.js`, `js/dinners.js` | The "Next dinner" panel on the member home, and the Dinners admin page. |
 | `js/dinner-photos.js` | Dinner photos: the clean JPEG before upload, signed links, the thumbnail row on the dinner card and the full-screen viewer. |
+| `js/dinner-admin.js`, `js/dinner-admin-core.js` | The dinner dashboard (`members/dinner-admin.html`), and the helpers it shares with Manage dinners (dates, scores, Overall, the vote comparison, the replies CSV). |
 | `js/vote.js`, `js/vote-page.js` | The "Vote" box on the home and Dinners pages, and the vote screen (`members/vote.html`). |
 | `js/activity.js` | The home page's activity sections: Recent activity with its four views ([current club], Partners, All, Following; remembered per member in the browser), and My activity. |
 | `js/login.js`, `js/members.js`, `js/directory.js`, `js/profile.js`, `js/admin.js`, `js/recos.js` | Page scripts. |
@@ -358,6 +359,33 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
 - The public dinner maps (map.thenines.club, ronds.thenines.club) still compute (2 x food + wine + vibe) / 4
   themselves: for the Ronds they now differ from the members site.
 
+#### Dinner dashboard (step 32)
+
+`members/dinner-admin.html?club=<club>&dinner=<dinner>`: one dinner on one screen, for admins of its club and
+super admins (anyone else is sent to the member home; every database function checks again). Reached from
+**Admin view** on the home Next dinner panel, **Admin view** in the Dinners page's dinner dialog, and **Open**
+on each card in Manage dinners (which stays the list of all dinners).
+
+- **Header**: date and venue, Replies / Voting badges, brigadiers, **View as member**, **Close replies**.
+- **Four buttons** (always on one line): Attending, Not attending, No answer, Not voted yet, with counts; each
+  filters the Replies list (tap again for All). **Attending, not voted yet** shows a banner with **Copy their
+  emails** (the emails of the members listed, comma separated; nothing is sent from the app).
+- **Voting**: x of y voted, **Open / Close / Reopen voting** (status only), **Show votes** (vote numbers and
+  scores, never names) with **Delete** (two taps) on each vote and the average row, and **Add a vote** for
+  someone who could not vote: all criteria, 0 to the scale, 2 decimals. Added votes are numbered -1, -2, ...
+  (never reused), tagged "Added by admin", count in the averages but not in "x of y voted". Deleting a
+  member's vote leaves the Voted marks (a vote is never linked to a member). Adds and deletes are logged in
+  `dinner_ballot_log` (dinner, add/delete, number, scores, admin, time). A vote is never edited.
+- **Brigadiers voting** is a club setting (`clubs.brigadiers_vote`, off by default; The Nines and Les Ronds
+  stay off), changed on the Voting card. Off: a dinner's brigadiers do not vote on it.
+- **Ratings**: one box per criterion (starts at 0), live Overall with the club's weights. **Compute from votes**
+  fills the boxes with the averages of the current votes (any number of votes; nothing saved). A badge says
+  *From the votes* or *Edited by an admin*; if any figure differs from the votes' average at 2 decimals, an
+  orange box lists the differences and the first tap on **Save ratings** only asks (**Save anyway** / Cancel).
+  Every save is logged in `club_event_rating_log` with `matched_votes`.
+- **Details** (Edit details opens the Manage dinners form) and **Photos** (thumbnails, Add photos, n of 30;
+  captions and order in Manage dinners).
+
 #### Dinner ratings on the site and the attendees' anonymous vote (step 28)
 
 - **Ratings** (admins of the dinner's club, and super admins): in **Manage dinners**, a **Ratings** button on
@@ -381,9 +409,9 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
 - **Show votes** (step 31, on the Ratings screen, admins only, at any time): a table of every vote number
   and its scores, in vote-number order, never a name. Decided by JB to keep anonymity simple: an admin who
   opens it while watching the Voted flags change could tell who cast a new vote.
-- **Close voting and save averages** (the next day): needs **at least 3 votes**. It writes the average of each
-  criterion (2 decimals) to the dinner, sets `voters_count` and closes the vote for good. If the dinner
-  already had ratings, the page asks before replacing them. Ratings can still be corrected by hand afterwards.
+- **Close voting** (step 32): only stops new votes (and sets `voters_count`); it never touches the ratings,
+  and voting can be reopened. Ratings are written only by **Save ratings** (see the dinner dashboard below).
+  Until step 32, closing needed 3 votes and saved the averages.
 - **Anonymity**: `dinner_voter_marks` (dinner, member) says who voted; `dinner_ballots` (dinner, vote number,
   category, score) holds the votes, one row per criterion, so extra criteria need nothing new. Neither has a timestamp or a serial number, nothing links them, and the site cannot
   read either table. Someone with full database access could still pair a mark with its ballot from
@@ -596,6 +624,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 
 | File | What it adds |
 | --- | --- |
+| `migrations/032_dinner_dashboard.sql` | Step 32: the dinner dashboard. `clubs.brigadiers_vote`; close / reopen voting without touching ratings; `admin_vote_averages` without a minimum; `admin_add_ballot`, `admin_delete_ballot` and `dinner_ballot_log`; `matched_votes` in the ratings log; emails in `admin_event_answers`. Removes `admin_recompute_from_ballots`. No data deleted. |
 | `migrations/031_show_votes.sql` | Step 31: `admin_dinner_votes(dinner)` for the "Show votes" button (each vote number and its scores, admins of the club only). One function; nothing changed or deleted. |
 | `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
@@ -891,6 +920,20 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 32: dinner dashboard
+
+Ran: locally (61 database checks after the step 28–31 checks; 101 browser checks in English and French,
+phone and desktop, plus 6 for the Admin view links). To do: live, after running `032_dinner_dashboard.sql`.
+
+- [ ] As a member, open a `dinner-admin.html` link: you land on the member home.
+- [ ] As an admin: Manage dinners > **Open** on today's dinner. The four buttons stay on one line on a phone.
+- [ ] Tap **Not voted yet**: the banner appears; **Copy their emails** pastes only those members.
+- [ ] **Close voting**, then **Reopen voting**: the ratings do not change.
+- [ ] **Show votes** > add a vote (-1), delete it (two taps), add another: it is -2.
+- [ ] Ratings: **Compute from votes**, change one figure by 0.01, **Save ratings**: the orange box asks;
+  **Save anyway** saves.
+- [ ] The WONs: **Let brigadiers vote**; a brigadier then sees the Vote box.
 
 #### Step 31: Show votes
 
