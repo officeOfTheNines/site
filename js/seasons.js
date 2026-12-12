@@ -194,6 +194,7 @@
   N.guardMembersPage().then(async function (access) {
     if (!access) return;
     N.showState('ready');
+    if (window.NinesVote) window.NinesVote.start(access, document.getElementById('vote-cta'));
     if (window.NinesClubSwitch) window.NinesClubSwitch.onChange(function () { openSeasons = {}; load(); });
     await load();
   });

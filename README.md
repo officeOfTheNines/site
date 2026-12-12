@@ -39,6 +39,7 @@ database password anywhere in this repo.
 | `js/dinner-scores.js` | Dinner pins (with the season-winner ring and badge), colour tiers and score buttons, ported from the club dinner maps, for the Dinners view. |
 | `js/season-winners.js` | The season-winner rule (highest score of each season in one category, ties included), with no dependencies so any map can use it. |
 | `js/dinner.js`, `js/dinners.js` | The "Next dinner" panel on the member home, and the Dinners admin page. |
+| `js/vote.js`, `js/vote-page.js` | The "Vote" box on the home and Dinners pages, and the vote screen (`members/vote.html`). |
 | `js/activity.js` | The home page's activity sections: Recent activity with its four views ([current club], Partners, All, Following; remembered per member in the browser), and My activity. |
 | `js/login.js`, `js/members.js`, `js/directory.js`, `js/profile.js`, `js/admin.js`, `js/recos.js` | Page scripts. |
 | `css/style.css` | Dark green and brass styles. |
@@ -356,6 +357,39 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
 - The public dinner maps (map.thenines.club, ronds.thenines.club) still compute (2 x food + wine + vibe) / 4
   themselves: for the Ronds they now differ from the members site.
 
+#### Dinner ratings on the site and the attendees' anonymous vote (step 28)
+
+- **Ratings** (admins of the dinner's club, and super admins): in **Manage dinners**, a **Ratings** button on
+  today's dinner and every past one. One field per criterion (Plate, Bottles, Atmosphere, then the club's extra
+  criteria), out of the club's scale with up to two decimals, and a live **Overall** with the club's weights.
+  An empty field removes that score. `admin_save_ratings(dinner, {"food": 8, "wine": null})`: a missing key is
+  left as it is. Every change, by hand or from a vote, goes in `club_event_rating_log` (who, when, old, new),
+  which only that club's admins can read.
+- **Who votes**: members of the club whose reply to that dinner is *attending* (an admin can force the reply
+  for someone who came without answering), **except the dinner's brigadiers**. Guests are not in the app.
+- **On the night**: an admin opens voting (from the dinner's day). Voters get a **Vote** box on the home page
+  and the Dinners page, and vote on `members/vote.html`: a slider and a number field per criterion,
+  "Anonymous and final", a Confirm step, then their **vote number** (XXXX-XXXX), shown once. The phone keeps
+  it for "Show my vote number"; the server cannot give it back.
+- **Admins see** "7 of 10 voted" (refreshed every 20 seconds), and in **Replies** a *Voted* / *Not voted yet* /
+  *Brigadier, not voting* flag with the filter **Attending, not voted yet** (the chase list). Never a score
+  and never a partial average. Members see no counts and no flags.
+- **Close voting and save averages** (the next day): needs **at least 3 votes**. It writes the average of each
+  criterion (2 decimals) to the dinner, sets `voters_count` and closes the vote for good. If the dinner
+  already had ratings, the page asks before replacing them. Ratings can still be corrected by hand afterwards.
+- **Anonymity**: `dinner_voter_marks` (dinner, member) says who voted; `dinner_ballots` (dinner, vote number,
+  category, score) holds the votes, one row per criterion, so extra criteria need nothing new. Neither has a timestamp or a serial number, nothing links them, and the site cannot
+  read either table. Someone with full database access could still pair a mark with its ballot from
+  Postgres's own row information (both are written in the same step); JB accepts that. Marks and ballots
+  are kept (decided by JB).
+- **Correcting one vote** (exceptional, SQL editor): the member gives their vote number, then
+
+  ```sql
+  update public.dinner_ballots set score = 7
+  where event_id = 'DINNER-ID' and code = 'XXXX-XXXX' and category = 'food';
+  select public.admin_recompute_from_ballots('DINNER-ID');   -- closed dinners only; logged
+  ```
+
 #### Find me, Directions and Copy address (all maps)
 
 - **Find me**: a round button under the zoom buttons, on the Recos map (Recos and Events) and on both public dinner
@@ -537,6 +571,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 
 | File | What it adds |
 | --- | --- |
+| `migrations/028_dinner_voting.sql` | Step 28: admins edit dinner ratings (`admin_save_ratings`, `admin_event_ratings`, log table `club_event_rating_log`) and attendees vote anonymously (`club_events.voting_status` / `voters_count`, tables `dinner_ballots` and `dinner_voter_marks`, functions `dinner_voting_state`, `voting_open_dinners`, `cast_dinner_vote`, `admin_set_voting`, `admin_close_voting`, `admin_recompute_from_ballots`). `admin_event_answers` and `admin_club_events` gain columns (dropped and re-created). Nothing deleted. |
 | `migrations/014_directory_details.sql` | Step 14: directory details per club card (member number, club role, occupation, other clubs, home address and a "show address" box), `is_godson` on brigadier group members (godfather / godson pairs), and `directory()` returning these fields and each card's related members with relation codes. Adds columns and replaces functions; no data changed. |
 | `migrations/013_dinner_map_ref.sql` | Step 13: `club_dinner_map()` also returns each dinner's sheet id, shown as "#1.2" on the Events card. One function replaced; no table or data changes. |
 | `migrations/012_events_map.sql` | Step 12: `club_dinner_map(club)` for the Events view on the Recos map, and `activity_feed()` gets an optional current club for "My clubs". Functions only; no table or data changes. |
@@ -828,6 +863,27 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 28: dinner ratings on the site and the attendees' vote
+
+Ran: on a local copy of the database (73 checks: fresh schema.sql, and main's schema then 028 twice; The Nines
+on 10 with an extra criterion, Les Ronds on 20) and the pages in Chromium with a fake server (85 checks,
+English and French, 390 px). To do: live, after running `028_dinner_voting.sql`.
+
+- [ ] **Ratings**: as an admin, Manage dinners > Ratings on a past dinner: change a score, see the Overall
+  move, save; the Dinners page shows the new score. 11 out of 10 is refused. An upcoming dinner has no
+  Ratings button.
+- [ ] **Open**: on the dinner's day, Ratings > Open voting. An attendee (not a brigadier) sees **Vote** on the
+  home page and the Dinners page; a brigadier, a member who did not come and another club's member see nothing.
+- [ ] **Vote**: on a phone, use the sliders and type a decimal (8,25 or 8.25), Review, Confirm: a vote number
+  appears; back home, "You have voted" and "Show my vote number". Opening the vote link again says
+  "already voted".
+- [ ] **Admin**: the count goes up ("1 of N voted"); Replies shows Voted / Not voted yet / Brigadier, and the
+  filter lists only those still to vote. A member never sees counts or flags.
+- [ ] **Close**: with 2 votes it is refused; with 3 or more, confirm: the averages are on the dinner, the card
+  says "Voting closed: N votes", the flags stay, voting cannot be reopened.
+- [ ] **Correction**: in the SQL editor, change one ballot by its number and run `admin_recompute_from_ballots`:
+  the average changes.
 
 #### Step 27: the home feed, flat, with four views
 

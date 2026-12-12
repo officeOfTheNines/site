@@ -149,9 +149,41 @@
           <button type="button" role="radio" class="toggle-btn" data-filter="attending" aria-checked="false">Attending</button>
           <button type="button" role="radio" class="toggle-btn" data-filter="not_attending" aria-checked="false">Not attending</button>
           <button type="button" role="radio" class="toggle-btn" data-filter="none" aria-checked="false">No answer yet</button>
+          <button type="button" role="radio" class="toggle-btn" data-filter="not_voted" aria-checked="false" hidden>Attending, not voted yet</button>
         </div>
         <ul class="reply-list" id="replies-list"></ul>
         <p class="muted small">A forced answer is locked: the member can no longer change it. "Clear" removes the answer, and the member can reply again.</p>
+      </section>
+
+      <section id="view-ratings" class="panel" hidden aria-labelledby="ratings-heading">
+        <button type="button" class="button link back-link" data-back>← Dinners</button>
+        <h2 id="ratings-heading">Ratings</h2>
+        <p id="ratings-dinner" class="muted" data-no-i18n></p>
+
+        <div class="voting-box" id="voting-box">
+          <h3>Attendees' vote</h3>
+          <p id="voting-state" class="voting-state" aria-live="polite"></p>
+          <p id="voting-count" class="voting-count" aria-live="polite" hidden></p>
+          <div class="row-actions">
+            <button type="button" class="button" id="voting-open" hidden>Open voting</button>
+            <button type="button" class="button" id="voting-close" hidden>Close voting and save averages</button>
+            <button type="button" class="button secondary" id="voting-refresh" hidden>Refresh</button>
+            <button type="button" class="button secondary" id="voting-chase" hidden>Who has not voted</button>
+          </div>
+          <p class="muted small" id="voting-help">Members who attended (brigadiers excepted) vote on their phone, anonymously. Nobody, admins included, sees what a member voted. At least 3 votes are needed to save the averages.</p>
+        </div>
+
+        <form id="ratings-form" novalidate>
+          <h3>Ratings</h3>
+          <p class="muted small" id="ratings-scale"></p>
+          <div class="ratings-fields" id="ratings-fields"></div>
+          <p class="ratings-overall"><span class="count-label">Overall</span> <strong id="ratings-overall" data-no-i18n>–</strong></p>
+          <p class="muted small">Leave a field empty to remove that rating. Every change is recorded.</p>
+          <div class="form-end">
+            <button type="submit" class="button" id="ratings-save">Save ratings</button>
+            <button type="button" class="button secondary" data-back>Cancel</button>
+          </div>
+        </form>
       </section>
 
       <section id="view-attendees" class="panel" hidden aria-labelledby="attendees-heading">

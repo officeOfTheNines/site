@@ -20,6 +20,9 @@
     // Next dinner panels (js/dinner.js)
     if (window.NinesDinner) window.NinesDinner.start(access);
 
+    // Vote for a dinner with voting open (js/vote.js)
+    if (window.NinesVote) window.NinesVote.start(access, document.getElementById('vote-cta'));
+
     // Map glimpse, Members and Dinners tiles, the + button (js/home-hub.js)
     if (window.NinesHomeHub) window.NinesHomeHub.start(access);
 
