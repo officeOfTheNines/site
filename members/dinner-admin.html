@@ -98,12 +98,13 @@
                 <p id="dash-chase-text"></p>
                 <button type="button" class="button secondary small" id="dash-copy-emails">Copy their emails</button>
               </div>
-              <div class="dash-table-wrap">
-                <table class="dash-replies">
-                  <thead><tr><th scope="col">Member</th><th scope="col">Answer</th><th scope="col">Vote</th><th scope="col"><span class="visually-hidden">Change</span></th></tr></thead>
-                  <tbody id="replies-body"></tbody>
-                </table>
-              </div>
+              <p class="reply-legend muted small">
+                <span><span class="vote-dot vote-dot-done" aria-hidden="true"></span> <span>Voted</span></span>
+                <span><span class="vote-dot vote-dot-missing" aria-hidden="true"></span> <span>Not voted yet</span></span>
+                <span><span class="vote-dot vote-dot-brigadier" aria-hidden="true"></span> <span>Brigadier</span></span>
+                <span>Tap a name for details</span>
+              </p>
+              <ul class="reply-lines" id="replies-body" aria-label="Replies"></ul>
               <p class="muted small" id="replies-foot"></p>
             </section>
           </div>
@@ -194,6 +195,14 @@
       </div>
     </div>
   </main>
+
+  <dialog id="reply-dialog" class="dialog" aria-labelledby="reply-dialog-name">
+    <h2 id="reply-dialog-name" data-no-i18n></h2>
+    <dl class="dash-details" id="reply-dialog-facts"></dl>
+    <p class="muted small">An answer set here is locked: the member can no longer change it.</p>
+    <div class="actions row-actions" id="reply-dialog-actions"></div>
+    <div class="actions"><button type="button" class="button secondary" id="reply-dialog-close">Close</button></div>
+  </dialog>
 
   <script src="../js/club.js"></script>
   <script src="../js/i18n.js"></script>

@@ -1795,3 +1795,24 @@ main:has(.dash) { max-width: 1200px; }
   .dash-replies th, .dash-replies td { padding: 6px 4px; }
 }
 .dash .message.warning { background: rgba(200, 163, 95, 0.12); }
+
+/* compact replies (dashboard): one line per member, a tap opens the details */
+.reply-lines { list-style: none; margin: 4px 0 8px; padding: 0; }
+.reply-lines > li { border-bottom: 1px solid var(--border); }
+.reply-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--touch); padding: 4px 6px;
+  background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.reply-line:hover { background: rgba(200, 163, 95, 0.08); }
+.reply-line:focus-visible { outline: 3px solid var(--brass); outline-offset: -3px; }
+.reply-line.is-former .reply-line-name { color: var(--muted); font-style: italic; }
+.reply-line-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reply-line-answer { flex: 0 0 auto; min-width: 2.2em; text-align: center; font-size: 0.85rem; font-weight: 600; }
+.reply-line-answer.answer-attending { color: var(--success); }
+.reply-line-answer.answer-not_attending { color: var(--danger); }
+.reply-line-answer.answer-none { color: var(--muted); }
+.vote-dot { flex: 0 0 auto; display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+.vote-dot-done { background: #3FB86A; }
+.vote-dot-missing { background: #E0533F; }
+.vote-dot-brigadier { background: var(--border); }
+.reply-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; }
+.reply-legend > span { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+#reply-dialog .row-actions { justify-content: flex-start; }
