@@ -1795,3 +1795,51 @@ main:has(.dash) { max-width: 1200px; }
   .dash-replies th, .dash-replies td { padding: 6px 4px; }
 }
 .dash .message.warning { background: rgba(200, 163, 95, 0.12); }
+
+/* compact replies (dashboard): one line per member, a tap opens the details */
+.reply-lines { list-style: none; margin: 4px 0 8px; padding: 0; }
+.reply-lines > li { border-bottom: 1px solid var(--border); }
+.reply-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--touch); padding: 6px 6px;
+  background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.reply-line:hover { background: rgba(200, 163, 95, 0.08); }
+.reply-line:focus-visible { outline: 3px solid var(--brass); outline-offset: -3px; }
+.reply-line.is-former .reply-line-name { color: var(--muted); font-style: italic; }
+.reply-line-name { flex: 1 1 auto; min-width: 0; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: normal; word-break: normal; }
+.reply-line-answer { flex: 0 0 auto; min-width: 2.2em; text-align: center; font-size: 0.85rem; font-weight: 600; }
+.reply-line-answer.answer-attending { color: var(--success); }
+.reply-line-answer.answer-not_attending { color: var(--danger); }
+.reply-line-answer.answer-none { color: var(--muted); }
+.vote-mark { flex: 0 0 auto; display: inline-block; width: 1.2em; text-align: center; font-weight: 700; font-size: 1.05rem; line-height: 1; }
+.vote-mark-done { color: #3FB86A; }
+.vote-mark-missing { color: #E0533F; }
+.vote-mark-brigadier { color: #FFFFFF; }
+.vote-mark-absent { color: var(--muted); font-weight: 400; }
+.dash-heading { display: flex; align-items: center; gap: 6px; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: var(--touch); height: var(--touch);
+  padding: 0; border: 1px solid transparent; border-radius: 50%; background: none; color: var(--brass); cursor: pointer; }
+.icon-button:hover { border-color: var(--border); }
+.icon-button:focus-visible { outline: 3px solid var(--brass); outline-offset: 1px; }
+.icon-button:disabled { opacity: 0.6; cursor: default; }
+.icon-button.is-spinning svg { animation: dash-spin 0.8s linear infinite; }
+@keyframes dash-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .icon-button.is-spinning svg { animation: none; } }
+.reply-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; }
+.reply-legend > span { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+#reply-dialog .row-actions { justify-content: flex-start; }
+.reply-line.reply-line-head { min-height: 0; padding-top: 10px; padding-bottom: 4px; cursor: default; color: var(--muted); font-size: 0.8rem; border-bottom: 1px solid var(--border); }
+.reply-line.reply-line-head:hover { background: none; }
+.reply-line-head .reply-line-answer, .reply-line-head .vote-mark { font-size: 0.8rem; font-weight: 500; width: auto; min-width: 2.2em; }
+
+/* dashboard replies: full-word answer pills, short vote pills */
+.reply-line-answer.answer-pill { flex: 0 0 auto; min-width: 0; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.answer-pill.answer-attending { background: rgba(63, 184, 106, 0.16); color: var(--success); }
+.answer-pill.answer-not_attending { background: rgba(224, 83, 63, 0.16); color: var(--danger); }
+.answer-pill.answer-none { background: rgba(200, 163, 95, 0.16); color: var(--brass); }
+.reply-lines .vote-mark, .reply-legend .vote-mark { width: 2em; padding: 3px 0; border-radius: 999px; font-size: 0.9rem; }
+.reply-lines .vote-mark-done, .reply-legend .vote-mark-done { background: rgba(63, 184, 106, 0.18); }
+.reply-lines .vote-mark-missing, .reply-legend .vote-mark-missing { background: rgba(224, 83, 63, 0.18); }
+.reply-lines .vote-mark-brigadier, .reply-legend .vote-mark-brigadier { background: rgba(255, 255, 255, 0.14); }
+.reply-lines .vote-mark-absent, .reply-legend .vote-mark-absent { background: rgba(169, 184, 174, 0.12); }
+.reply-lines .vote-mark:empty { background: none; }
+.reply-line-head .vote-mark { width: auto; min-width: 2em; }
+.reply-line-name.is-brigadier, .legend-brigadier { color: var(--gold); font-weight: 600; }

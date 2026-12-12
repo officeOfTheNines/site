@@ -35,7 +35,7 @@
   var D = DA.dates(function () { return tz; });
   var dinnerId = new URLSearchParams(window.location.search).get('dinner');
   var ev = null;                                    // the dinner's row from admin_club_events
-  var rows = [], filter = 'all', openChange = null; // replies
+  var rows = [], filter = 'all';                     // replies
   var rd = null;                                    // admin_event_ratings
   var avgs = { ballot_count: 0, averages: {} };     // admin_vote_averages
   var votes = [], votesShown = false, sureDelete = null;
@@ -121,11 +121,16 @@
     renderReplies();
   }
 
-  function voteCell(r) {
-    if (!votingStarted() || r.answer !== 'attending') return r.has_voted && votingStarted() ? el('span', { className: 'vote-flag vote-done', text: 'Voted' }) : el('span', { className: 'muted', text: '–' });
-    if (DA.brigadierOut(r, brigadiersVote())) return el('span', { className: 'vote-flag vote-brigadier', text: 'Brigadier, not voting' });
-    return r.has_voted ? el('span', { className: 'vote-flag vote-done', text: '✓ Voted' }) : el('span', { className: 'vote-flag vote-missing', text: 'Not voted yet' });
+  // the vote mark: green tick voted, red cross not yet, white cross brigadier not voting, grey dash not
+  // attending (or no answer); nothing for attending members before voting opens
+  function voteState(r) {
+    if (r.answer !== 'attending') return 'absent';
+    if (!votingStarted()) return null;
+    if (DA.brigadierOut(r, brigadiersVote())) return 'brigadier';
+    return r.has_voted ? 'done' : 'missing';
   }
+  var VOTE_TEXT = { done: 'Voted', missing: 'Not voted yet', brigadier: 'Brigadier, not voting', absent: 'Not attending' };
+  var VOTE_MARK = { done: '✓', missing: '✕', brigadier: '✕', absent: '–' };
 
   function renderReplies() {
     ['attending', 'not_attending', 'none', 'not_voted'].forEach(function (f) {
@@ -135,41 +140,20 @@
     var shown = rows.filter(function (r) { return matches(r, filter); });
     var body = $('replies-body');
     body.replaceChildren();
+    // one compact line per member; a tap opens the details and the change buttons
     shown.forEach(function (r) {
-      var change = el('button', { type: 'button', className: 'button link', 'aria-expanded': String(openChange === r.profile_id),
-                                  'aria-label': T('Change the answer of') + ' ' + r.display_name, text: T('Change') });
-      change.addEventListener('click', function () { openChange = openChange === r.profile_id ? null : r.profile_id; renderReplies(); });
-      var meta = [];
-      if (r.last_changed_at) meta.push(D.stampText(r.last_changed_at));
-      if (r.set_by === 'admin') meta.push(T('Set by an admin (locked)'));
-      body.appendChild(el('tr', null, [
-        el('td', null, [
-          el('span', { className: 'reply-name', 'data-no-i18n': true, text: r.display_name }),
-          r.is_member ? null : el('span', { className: 'muted small', text: ' (no longer a member)' }),
-          meta.length ? el('span', { className: 'reply-meta muted small', 'data-no-i18n': true, text: meta.join(' · ') }) : null
-        ]),
-        el('td', null, [el('span', { className: 'answer-badge answer-' + (r.answer || 'none'), text: DA.answerText(r.answer) })]),
-        el('td', null, [voteCell(r)]),
-        el('td', { className: 'dash-change' }, [change])
-      ]));
-      if (openChange === r.profile_id) {
-        var acts = el('div', { className: 'row-actions' });
-        [['attending', 'Attending'], ['not_attending', 'Not attending']].forEach(function (pair) {
-          var b = el('button', { type: 'button', className: 'button secondary small', text: pair[1] });
-          b.disabled = r.answer === pair[0] && r.set_by === 'admin';
-          b.addEventListener('click', function () { setAnswer(r, pair[0]); });
-          acts.appendChild(b);
-        });
-        if (r.answer) {
-          var clear = el('button', { type: 'button', className: 'button link danger-link', text: 'Clear the answer' });
-          clear.addEventListener('click', function () { setAnswer(r, null); });
-          acts.appendChild(clear);
-        }
-        body.appendChild(el('tr', { className: 'dash-change-row' }, [el('td', { colspan: '4' }, [
-          el('p', { className: 'muted small', text: 'An answer set here is locked: the member can no longer change it.' }), acts])]));
-      }
+      var vs = voteState(r);
+      var line = el('button', { type: 'button', className: 'reply-line' + (r.is_member ? '' : ' is-former'),
+        'aria-label': r.display_name + (r.is_brigadier ? ' (' + T('Brigadier') + ')' : '') + ', ' + T(DA.answerText(r.answer)) + (vs && vs !== 'absent' ? ', ' + T(VOTE_TEXT[vs]) : '') }, [
+        el('span', { className: 'reply-line-name' + (r.is_brigadier ? ' is-brigadier' : ''), 'data-no-i18n': true, text: r.display_name }),
+        el('span', { className: 'reply-line-answer answer-pill answer-' + (r.answer || 'none'), text: r.answer ? DA.answerText(r.answer) : 'No answer' }),
+        el('span', { className: 'vote-mark' + (vs ? ' vote-mark-' + vs : ''), 'aria-hidden': 'true', 'data-no-i18n': true,
+                     title: vs ? T(VOTE_TEXT[vs]) : '', text: vs ? VOTE_MARK[vs] : '' })
+      ]);
+      line.addEventListener('click', function () { openReply(r); });
+      body.appendChild(el('li', null, [line]));
     });
-    if (!shown.length) body.appendChild(el('tr', null, [el('td', { colspan: '4', className: 'muted', text: 'Nobody in this list.' })]));
+    if (!shown.length) body.appendChild(el('li', { className: 'muted small', text: 'Nobody in this list.' }));
     // chasing the members who have not voted
     var chase = $('dash-chase');
     chase.hidden = filter !== 'not_voted' || !votingStarted();
@@ -183,10 +167,44 @@
     $('replies-foot').textContent = foot;
   }
 
+  // the pop-up: answer, dates, who set it, the vote flag, and the change buttons
+  var replyDialog = $('reply-dialog');
+  function openReply(r) {
+    $('reply-dialog-name').textContent = r.display_name;
+    var vs = voteState(r);
+    var facts = [
+      [T('Answer'), T(DA.answerText(r.answer))],
+      r.first_answered_at ? [T('First answered'), D.stampText(r.first_answered_at)] : null,
+      r.last_changed_at ? [T('Last changed'), D.stampText(r.last_changed_at)] : null,
+      r.set_by ? [T('Set by'), T(r.set_by === 'admin' ? 'An admin (locked)' : 'The member')] : null,
+      vs && vs !== 'absent' ? [T('Vote'), T(VOTE_TEXT[vs])] : null,
+      r.is_member ? null : [T('Member'), T('No longer a member')],
+      r.is_brigadier ? [T('Role'), T('Brigadier of this dinner')] : null
+    ].filter(Boolean);
+    var dl = $('reply-dialog-facts');
+    dl.replaceChildren.apply(dl, [].concat.apply([], facts.map(function (f) {
+      return [el('dt', { 'data-no-i18n': true, text: f[0] }), el('dd', { 'data-no-i18n': true, text: f[1] })];
+    })));
+    var acts = $('reply-dialog-actions');
+    acts.replaceChildren();
+    [['attending', 'Attending'], ['not_attending', 'Not attending']].forEach(function (pair) {
+      var b = el('button', { type: 'button', className: 'button' + (r.answer === pair[0] ? ' secondary' : ''), text: pair[1] });
+      b.disabled = r.answer === pair[0] && r.set_by === 'admin';
+      b.addEventListener('click', function () { replyDialog.close(); setAnswer(r, pair[0]); });
+      acts.appendChild(b);
+    });
+    if (r.answer) {
+      var clear = el('button', { type: 'button', className: 'button link danger-link', text: 'Clear the answer' });
+      clear.addEventListener('click', function () { replyDialog.close(); setAnswer(r, null); });
+      acts.appendChild(clear);
+    }
+    if (replyDialog.showModal) replyDialog.showModal(); else replyDialog.setAttribute('open', '');
+  }
+  $('reply-dialog-close').addEventListener('click', function () { replyDialog.close(); });
+
   async function setAnswer(r, answer) {
     var res = await client.rpc('admin_set_answer', { p_event: ev.event_id, p_profile: r.profile_id, p_answer: answer });
     if (res.error) { fail('Could not set the answer.', res.error); return; }
-    openChange = null;
     showStatus(answer ? T('Answer set for') + ' ' + r.display_name + '.' : T('Answer cleared for') + ' ' + r.display_name + '.');
     await loadReplies();
     loadVoting(false);
@@ -201,6 +219,15 @@
     } catch (e) {
       window.prompt(T('Copy these emails:'), text);
     }
+  });
+
+  // refresh: replies, counts and votes again from the database
+  $('replies-refresh').addEventListener('click', async function () {
+    var b = this;
+    b.disabled = true;
+    b.classList.add('is-spinning');
+    try { await Promise.all([loadReplies(), loadVoting(false)]); }
+    finally { b.disabled = false; b.classList.remove('is-spinning'); }
   });
 
   $('replies-csv').addEventListener('click', function () {

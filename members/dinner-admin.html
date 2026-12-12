@@ -84,7 +84,12 @@
             <!-- Replies -->
             <section class="panel dash-card" aria-labelledby="replies-heading">
               <div class="section-head">
-                <h2 id="replies-heading">Replies</h2>
+                <div class="dash-heading">
+                  <h2 id="replies-heading">Replies</h2>
+                  <button type="button" class="icon-button" id="replies-refresh" aria-label="Refresh" title="Refresh">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                  </button>
+                </div>
                 <button type="button" class="button secondary small" id="replies-csv">Export CSV</button>
               </div>
               <div class="reply-filter" role="radiogroup" aria-label="Show" id="replies-filter">
@@ -98,12 +103,16 @@
                 <p id="dash-chase-text"></p>
                 <button type="button" class="button secondary small" id="dash-copy-emails">Copy their emails</button>
               </div>
-              <div class="dash-table-wrap">
-                <table class="dash-replies">
-                  <thead><tr><th scope="col">Member</th><th scope="col">Answer</th><th scope="col">Vote</th><th scope="col"><span class="visually-hidden">Change</span></th></tr></thead>
-                  <tbody id="replies-body"></tbody>
-                </table>
-              </div>
+              <p class="reply-legend muted small">
+                <span><span class="vote-mark vote-mark-done" aria-hidden="true">✓</span> <span>Voted</span></span>
+                <span><span class="vote-mark vote-mark-missing" aria-hidden="true">✕</span> <span>Not voted yet</span></span>
+                <span><span class="vote-mark vote-mark-brigadier" aria-hidden="true">✕</span> <span>Not voting</span></span>
+                <span><span class="vote-mark vote-mark-absent" aria-hidden="true">–</span> <span>Absent</span></span>
+                <span><span class="legend-brigadier">Gold name</span> <span>= brigadier</span></span>
+                <span>Tap a name for details</span>
+              </p>
+              <div class="reply-line reply-line-head" aria-hidden="true"><span class="reply-line-name">Member</span><span class="reply-line-answer">Answer</span><span class="vote-mark">Voted</span></div>
+              <ul class="reply-lines" id="replies-body" aria-label="Replies"></ul>
               <p class="muted small" id="replies-foot"></p>
             </section>
           </div>
@@ -194,6 +203,14 @@
       </div>
     </div>
   </main>
+
+  <dialog id="reply-dialog" class="dialog" aria-labelledby="reply-dialog-name">
+    <h2 id="reply-dialog-name" data-no-i18n></h2>
+    <dl class="dash-details" id="reply-dialog-facts"></dl>
+    <p class="muted small">An answer set here is locked: the member can no longer change it.</p>
+    <div class="actions row-actions" id="reply-dialog-actions"></div>
+    <div class="actions"><button type="button" class="button secondary" id="reply-dialog-close">Close</button></div>
+  </dialog>
 
   <script src="../js/club.js"></script>
   <script src="../js/i18n.js"></script>
