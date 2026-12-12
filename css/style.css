@@ -1696,3 +1696,4 @@ input.vote-number.is-invalid { border-color: var(--danger); }
 .vote-code-big { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 2.2rem; letter-spacing: 0.08em; color: var(--brass); text-align: center; margin: 12px 0; user-select: all; }
 @media (max-width: 400px) { .rating-field { grid-template-columns: minmax(0, 1fr) 5.5rem auto; } }
 .ratings-load { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 4px; }
+.vote-screenshot { border: 1px solid var(--brass); border-radius: var(--radius); padding: 10px 12px; }
