@@ -1844,3 +1844,14 @@ main:has(.dash) { max-width: 1200px; }
 .reply-lines .vote-mark:empty { background: none; }
 .reply-line-head .vote-mark { width: auto; min-width: 2em; }
 .reply-line-name.is-brigadier, .legend-brigadier { color: var(--gold); font-weight: 600; }
+
+/* Last dinner quick choice (admins): dashboard button and map pin on one line, close cross top right. */
+.choice-dialog { position: relative; }
+.choice-dialog h2 { padding-right: 40px; }
+.dialog-close { position: absolute; top: 8px; right: 8px; color: var(--muted); }
+.dialog-close:hover { color: var(--text); }
+.choice-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.button.outline { background: transparent; color: var(--brass); border-color: var(--brass); }
+.button.outline:hover { background: rgba(200, 163, 95, 0.1); color: var(--brass-hover); border-color: var(--brass-hover); }
+.choice-pin { border-color: var(--border); }
+.choice-pin:hover { border-color: var(--brass); }
