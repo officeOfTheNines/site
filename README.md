@@ -378,7 +378,7 @@ on each card in Manage dinners (which stays the list of all dinners).
   `dinner_ballot_log` (dinner, add/delete, number, scores, admin, time). A vote is never edited.
 - **Brigadiers voting** is a club setting (`clubs.brigadiers_vote`, off by default; The Nines and Les Ronds
   stay off), changed on the Voting card. Off: a dinner's brigadiers do not vote on it.
-- **Ratings**: one box per criterion (starts at 0), live Overall with the club's weights. **Compute from votes**
+- **Ratings**: a sync icon next to the heading reloads the votes and replies, then opens a pop-up with each figure now and from the votes, the Overall formula with the club's weights, and **Update ratings** (saves the averages; the Overall is never stored, it is always worked out from the saved ratings). One box per criterion (starts at 0), live Overall with the club's weights. **Compute from votes**
   fills the boxes with the averages of the current votes (any number of votes; nothing saved). A badge says
   *From the votes* or *Edited by an admin*; if any figure differs from the votes' average at 2 decimals, an
   orange box lists the differences and the first tap on **Save ratings** only asks (**Save anyway** / Cancel).

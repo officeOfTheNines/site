@@ -222,13 +222,58 @@
     }
   });
 
-  // sync (next to Ratings): votes, averages, replies and counts again from the database
+  // sync (next to Ratings): reload the votes and replies, then offer to set the ratings to the
+  // averages of the votes, in a pop-up showing the figures and how the Overall is worked out
+  var syncValues = null;
   $('dash-refresh').addEventListener('click', async function () {
     var b = this;
     b.disabled = true;
     b.classList.add('is-spinning');
     try { await Promise.all([loadReplies(), loadVoting(false)]); }
     finally { b.disabled = false; b.classList.remove('is-spinning'); }
+    if (!rd || !dated()) return;
+    if (!avgs.ballot_count) { $('ratings-note').textContent = T('No votes yet.'); return; }
+    openSync();
+  });
+
+  function round2(n) { return n == null || isNaN(n) ? null : Math.round(Number(n) * 100) / 100; }
+
+  function openSync() {
+    var crit = rd.criteria, w = rd.weights || {};
+    var now = {}, next = {};
+    crit.forEach(function (c) { now[c.code] = c.value == null ? null : Number(c.value); next[c.code] = round2(avgs.averages[c.code]); });
+    syncValues = next;
+    var changed = function (c) { return now[c.code] !== next[c.code]; };
+    var same = !crit.some(changed);
+    $('sync-dialog-count').textContent = T('Averages of the votes') + ' (' + avgs.ballot_count + ').';
+    var row = function (cells, cls) { return el('tr', cls ? { className: cls } : null, cells); };
+    var overallNow = rd.overall == null ? null : Number(rd.overall), overallNext = DA.overallOf(next, w);
+    $('sync-table').replaceChildren(
+      el('thead', null, [row([el('th', { scope: 'col', text: '' }), el('th', { scope: 'col', text: T('Now') }), el('th', { scope: 'col', text: T('From the votes') })])]),
+      el('tbody', null, crit.map(function (c) {
+        return row([el('td', { text: label(c) }), el('td', { text: DA.fixed2(now[c.code]) }), el('td', { text: DA.fixed2(next[c.code]) })], changed(c) ? 'is-changed' : '');
+      }).concat([row([el('td', { text: T('Overall') }), el('td', { text: DA.fixed2(overallNow) }), el('td', { text: DA.fixed2(overallNext) })],
+        'votes-average' + (round2(overallNow) !== round2(overallNext) ? ' is-changed' : ''))]))
+    );
+    var weighted = crit.filter(function (c) { return Number(w[c.code]) > 0; });
+    var total = weighted.reduce(function (t, c) { return t + Number(w[c.code]); }, 0);
+    $('sync-formula').textContent = T('Overall') + ' = (' + weighted.map(function (c) { return label(c) + ' × ' + Number(w[c.code]); }).join(' + ') + ') ÷ ' + total;
+    $('sync-formula-values').textContent = '= (' + weighted.map(function (c) { return DA.fixed2(next[c.code]) + ' × ' + Number(w[c.code]); }).join(' + ') + ') ÷ ' + total + ' = ' + DA.fixed2(overallNext);
+    $('sync-dialog-same').hidden = !same;
+    $('sync-dialog-save').hidden = same;
+    var d = $('sync-dialog');
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  }
+  $('sync-dialog-close').addEventListener('click', function () { $('sync-dialog').close(); });
+  $('sync-dialog-save').addEventListener('click', async function () {
+    var b = this;
+    b.disabled = true;
+    var r = await client.rpc('admin_save_ratings', { p_event: ev.event_id, p_ratings: syncValues });
+    b.disabled = false;
+    $('sync-dialog').close();
+    if (r.error) { fail('Could not save the ratings.', r.error); return; }
+    await loadVoting(true);
+    $('ratings-note').textContent = T('Ratings updated from the votes.');
   });
 
   $('replies-csv').addEventListener('click', function () {
