@@ -76,17 +76,24 @@
   var choiceDialog = null;
   function openChoice(venue, mapHref, adminHref) {
     if (!choiceDialog) {
-      choiceDialog = el('dialog', { className: 'dialog', id: 'dinner-choice', 'aria-labelledby': 'dinner-choice-heading' }, [
+      // Admin dashboard (gold outline) and a map-pin icon side by side; a cross top right closes it.
+      var pin = el('a', { className: 'icon-button choice-pin', id: 'dinner-choice-map', href: '#',
+        title: 'See on the map', 'aria-label': 'See on the map' });
+      pin.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+      var cross = el('button', { type: 'button', className: 'icon-button dialog-close', id: 'dinner-choice-cancel',
+        title: 'Close', 'aria-label': 'Close' });
+      cross.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+      choiceDialog = el('dialog', { className: 'dialog choice-dialog', id: 'dinner-choice', 'aria-labelledby': 'dinner-choice-heading' }, [
+        cross,
         el('h2', { id: 'dinner-choice-heading', text: 'Open this dinner' }),
         el('p', { id: 'dinner-choice-venue', 'data-no-i18n': true }),
-        el('div', { className: 'actions' }, [
-          el('a', { className: 'button', id: 'dinner-choice-map', href: '#', text: 'See on the map' }),
-          el('a', { className: 'button secondary', id: 'dinner-choice-admin', href: '#', text: 'Admin dashboard' }),
-          el('button', { type: 'button', className: 'button link', id: 'dinner-choice-cancel', text: 'Cancel' })
+        el('div', { className: 'choice-actions' }, [
+          el('a', { className: 'button outline', id: 'dinner-choice-admin', href: '#', text: 'Admin dashboard' }),
+          pin
         ])
       ]);
       document.body.appendChild(choiceDialog);
-      choiceDialog.querySelector('#dinner-choice-cancel').addEventListener('click', function () { choiceDialog.close(); });
+      cross.addEventListener('click', function () { choiceDialog.close(); });
     }
     choiceDialog.querySelector('#dinner-choice-venue').textContent = venue;
     choiceDialog.querySelector('#dinner-choice-map').href = mapHref;
