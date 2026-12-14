@@ -1855,3 +1855,10 @@ main:has(.dash) { max-width: 1200px; }
 .button.outline:hover { background: rgba(200, 163, 95, 0.1); color: var(--brass-hover); border-color: var(--brass-hover); }
 .choice-pin { border-color: var(--border); }
 .choice-pin:hover { border-color: var(--brass); }
+
+/* Update-from-votes pop-up: changed figures in gold, the Overall formula below */
+.sync-table tr.is-changed td:last-child { color: var(--brass); font-weight: 600; }
+.sync-formula { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.sync-formula p { margin: 0 0 6px; }
+.sync-formula p:last-child { margin-bottom: 0; }
+.sync-formula-line { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
