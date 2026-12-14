@@ -1438,6 +1438,8 @@
     return window.NinesClubSwitch ? window.NinesClubSwitch.get().club_id : homeClub.id;
   }
 
+  var dinnerNames = {};   // the club's own names for Plate / Bottles / Atmosphere (migration 034)
+  function modeText(m) { return S.nameOf(dinnerNames, m.key, m.label); }
   async function loadDinners() {
     var club = currentClubId();
     var result = await client.rpc('club_dinner_map', { p_club: club });
@@ -1458,6 +1460,8 @@
     });
     dinnerVenues.sort(function (a, b) { return collator.compare(a.name, b.name); });
     dinnerClubId = club;
+    dinnerNames = await S.ratingNames(client, club);
+    buildScoreButtons();
     drawDinners();
   }
 
@@ -1576,6 +1580,10 @@
     return [d.season, month, number].filter(Boolean).join(' · ');
   }
   // own = a label written by the club (extra criterion): shown as it is, not translated
+  function barFor(code, fallback, value, scale) {
+    var n = S.nameOf(dinnerNames, code, fallback);
+    return scoreBar(n.text, value, scale, n.own);
+  }
   function scoreBar(label, value, scale, own) {
     var n = value === null || value === undefined ? null : Number(value);
     var fill = el('span', { className: 'dc-bar-fill' });
@@ -1598,7 +1606,8 @@
       el('span', { text: 'Winner of Season' }), document.createTextNode(' '),
       el('span', { 'data-no-i18n': true, text: String(seasonNumber[d.event_id]) }), document.createTextNode(' · ')
     ].concat([].concat.apply([], wonIn.map(function (m, i) {
-      return (i ? [document.createTextNode(', ')] : []).concat([el('span', { text: m.label })]);   // each label translated on its own
+      var t = modeText(m);
+      return (i ? [document.createTextNode(', ')] : []).concat([el('span', t.own ? { 'data-no-i18n': true, text: t.text } : { text: t.text })]);   // each label translated on its own
     })))) : null;
     if (first) {
       card.appendChild(el('h3', { className: 'dc-name' }, [el('span', { 'data-no-i18n': true, text: v.name }), winLine]));
@@ -1620,18 +1629,18 @@
       extras.some(function (x) { return x && x.value !== null && x.value !== undefined; });
     if (rated) {
       var score = S.scoreOf(d, scoreMode);
-      var label = (S.MODES.find(function (m) { return m.key === scoreMode; }) || S.MODES[0]).label;
+      var mt = modeText(S.MODES.find(function (m) { return m.key === scoreMode; }) || S.MODES[0]);
       card.appendChild(el('div', { className: 'dc-score-block' + (first ? ' peek-end' : '') }, [
-        el('span', { className: 'dc-eyebrow', text: label + ' score' }),
+        el('span', mt.own ? { className: 'dc-eyebrow', 'data-no-i18n': true, text: mt.text } : { className: 'dc-eyebrow', text: mt.text + ' score' }),
         el('span', { className: 'dc-score-wrap' }, [
           el('span', { className: 'dc-score t-' + S.tier(score, v.scale), 'data-no-i18n': true, text: score === null ? '—' : score.toFixed(2) }),
           el('span', { className: 'dc-scale', 'data-no-i18n': true, text: '/' + v.scale })
         ])
       ]));
       card.appendChild(el('div', { className: 'dc-bars' }, [
-        scoreBar('Plate', d.rating_food, v.scale),
-        scoreBar('Bottles', d.rating_wine, v.scale),
-        scoreBar('Atmosphere', d.rating_vibe, v.scale)
+        barFor('food', 'Plate', d.rating_food, v.scale),
+        barFor('wine', 'Bottles', d.rating_wine, v.scale),
+        barFor('vibe', 'Atmosphere', d.rating_vibe, v.scale)
       ].concat(extras.map(function (x) { return scoreBar(x.label, x.value, v.scale, true); }))));
     } else {
       card.appendChild(el('p', { className: 'dc-tbc' + (first ? ' peek-end' : ''), text: 'Ratings coming soon' }));
@@ -1720,7 +1729,9 @@
   function buildScoreButtons() {
     scoresNode.replaceChildren();
     S.MODES.forEach(function (m) {
-      var b = el('button', { type: 'button', role: 'radio', className: 'toggle-btn', 'aria-checked': String(m.key === scoreMode), text: m.label });
+      var t = modeText(m);
+      var b = el('button', t.own ? { type: 'button', role: 'radio', className: 'toggle-btn', 'aria-checked': String(m.key === scoreMode), 'data-no-i18n': true, text: t.text }
+                                 : { type: 'button', role: 'radio', className: 'toggle-btn', 'aria-checked': String(m.key === scoreMode), text: t.text });
       b.addEventListener('click', function () {
         scoreMode = m.key;
         scoresNode.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });

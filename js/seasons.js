@@ -22,6 +22,7 @@
     { key: 'wine', label: 'Wine' },
     { key: 'atmosphere', label: 'Vibe' }
   ];
+  var ratingNames = {};   // the club's own names for the main criteria (migration 034)
   var MEDALS = ['gold', 'silver', 'bronze'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -109,8 +110,11 @@
     ]);
     COLS.forEach(function (c) {
       var on = key === c.key;
-      var b = el('button', { type: 'button', className: 'sn-sort' + (on ? ' is-on' : ''), text: c.label,
-                             title: on ? 'Back to the dinner order' : 'Sort by this score' });
+      var t = S.nameOf(ratingNames, c.key, c.label);
+      var attrs = { type: 'button', className: 'sn-sort' + (on ? ' is-on' : ''), text: t.text,
+                    title: on ? 'Back to the dinner order' : 'Sort by this score' };
+      if (t.own) attrs['data-no-i18n'] = true;
+      var b = el('button', attrs);
       b.addEventListener('click', function () {
         sortBy[season.key] = on ? null : c.key;
         var fresh = seasonTable(season);
@@ -190,6 +194,7 @@
     N.setText('[data-slot="club-name"]', (club && club.name) || N.clubName);
     statusNode.textContent = 'Loading the dinners…';
     var result = await N.client.rpc('club_dinner_map', { p_club: clubId });
+    ratingNames = await S.ratingNames(N.client, clubId);
     if (result.error) {
       statusNode.textContent = '';
       errorNode.textContent = 'Could not load the dinners. ' + N.friendlyError(result.error);
