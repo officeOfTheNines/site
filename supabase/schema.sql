@@ -6351,3 +6351,8 @@ grant execute on function public.admin_event_answers(uuid)                      
 
 
 commit;
+
+-- ===========================================================================
+-- STEP 33: The WONs let brigadiers vote on their own dinner (see migrations/033_wons_brigadiers_vote.sql)
+-- ===========================================================================
+update public.clubs set brigadiers_vote = true where slug = 'wons';

@@ -1862,3 +1862,16 @@ main:has(.dash) { max-width: 1200px; }
 .sync-formula p { margin: 0 0 6px; }
 .sync-formula p:last-child { margin-bottom: 0; }
 .sync-formula-line { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Replies card folds on phones; the heading is the toggle */
+.dash-collapse { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: default; }
+.dash-chevron { display: none; color: var(--brass); transition: transform 0.15s ease; }
+@media (max-width: 720px) {
+  .dash-collapse { cursor: pointer; min-height: var(--touch); }
+  .dash-collapse:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+  .dash-chevron { display: inline; }
+  .dash-collapsible.is-collapsed .dash-chevron { transform: rotate(-90deg); }
+  .dash-collapsible.is-collapsed #replies-content { display: none; }
+  .dash-collapsible.is-collapsed .section-head { margin-bottom: 0; }
+}
+#add-vote-open { margin-top: 4px; }
