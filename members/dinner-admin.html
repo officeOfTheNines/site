@@ -83,11 +83,12 @@
         <div class="dash-cols">
           <div class="dash-col dash-col-main">
             <!-- Replies -->
-            <section class="panel dash-card" aria-labelledby="replies-heading">
+            <section class="panel dash-card dash-collapsible" id="replies-card" aria-labelledby="replies-heading">
               <div class="section-head">
-                <h2 id="replies-heading">Replies</h2>
+                <h2 id="replies-heading"><button type="button" class="dash-collapse" id="replies-collapse" aria-expanded="true" aria-controls="replies-content"><span>Replies</span><svg class="dash-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button></h2>
                 <button type="button" class="button secondary small" id="replies-csv">Export CSV</button>
               </div>
+              <div id="replies-content">
               <div class="reply-filter" role="radiogroup" aria-label="Show" id="replies-filter">
                 <button type="button" role="radio" class="toggle-btn" data-filter="all" aria-checked="true">All</button>
                 <button type="button" role="radio" class="toggle-btn" data-filter="attending" aria-checked="false">Attending</button>
@@ -110,6 +111,7 @@
               <div class="reply-line reply-line-head" aria-hidden="true"><span class="reply-line-name">Member</span><span class="reply-line-answer">Answer</span><span class="vote-mark">Voted</span></div>
               <ul class="reply-lines" id="replies-body" aria-label="Replies"></ul>
               <p class="muted small" id="replies-foot"></p>
+              </div>
             </section>
           </div>
 
@@ -128,20 +130,11 @@
                   <button type="button" class="button" id="voting-toggle"></button>
                   <button type="button" class="button secondary" id="votes-show" aria-expanded="false" aria-controls="votes-box">Show votes</button>
                 </div>
-                <p class="muted small">Closing stops new votes and does not touch the ratings: use the Ratings card for that. You can reopen voting. Votes are anonymous: vote numbers and scores only, never names.</p>
                 <div id="votes-box" hidden>
                   <div class="votes-table-wrap">
                     <table class="votes-table" id="votes-table"></table>
                   </div>
-                  <form class="dash-add-vote" id="add-vote-form" novalidate>
-                    <p class="dash-sub">Add a vote (for someone who could not vote)</p>
-                    <div class="dash-boxes" id="add-vote-fields"></div>
-                    <div class="row-actions">
-                      <button type="submit" class="button secondary" id="add-vote">Add vote</button>
-                      <span class="muted small" id="add-vote-note" aria-live="polite"></span>
-                    </div>
-                  </form>
-                  <p class="muted small">Added votes get a negative number (-1, -2, ...), so they are easy to tell from members' votes. They count in the averages, not in "x of y voted". Adding or deleting a vote is logged with your name and the time. To change a vote, delete it and add another.</p>
+                  <button type="button" class="button link" id="add-vote-open">Add a vote</button>
                 </div>
               </div>
               <p class="muted small dash-brig" id="brig-line"></p>
@@ -211,6 +204,19 @@
     <p class="muted small">An answer set here is locked: the member can no longer change it.</p>
     <div class="actions row-actions" id="reply-dialog-actions"></div>
     <div class="actions"><button type="button" class="button secondary" id="reply-dialog-close">Close</button></div>
+  </dialog>
+
+  <dialog id="add-vote-dialog" class="dialog choice-dialog" aria-labelledby="add-vote-heading">
+    <button type="button" class="icon-button dialog-close" id="add-vote-close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="add-vote-heading">Add a vote</h2>
+    <p class="muted small">For a member who could not vote. It gets a negative number (-1, -2, ...), counts in the averages but not in "x of y voted", and is logged with your name and the time.</p>
+    <form class="dash-add-vote" id="add-vote-form" novalidate>
+      <div class="dash-boxes" id="add-vote-fields"></div>
+      <div class="row-actions">
+        <button type="submit" class="button" id="add-vote">Add vote</button>
+        <span class="muted small" id="add-vote-note" aria-live="polite"></span>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="sync-dialog" class="dialog choice-dialog" aria-labelledby="sync-dialog-heading">

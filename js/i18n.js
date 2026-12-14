@@ -703,6 +703,8 @@
     'Closing stops new votes and does not touch the ratings: use the Ratings card for that. You can reopen voting. Votes are anonymous: vote numbers and scores only, never names.': 'Clore arrête les nouveaux votes et ne change pas les notes : utilisez pour cela la carte Notes. Vous pouvez rouvrir le vote. Les votes sont anonymes : des numéros de vote et des notes, jamais de noms.',
     'Add a vote (for someone who could not vote)': 'Ajouter un vote (pour quelqu’un qui n’a pas pu voter)',
     'Add vote': 'Ajouter le vote',
+    'Add a vote': 'Ajouter un vote',
+    'For a member who could not vote. It gets a negative number (-1, -2, ...), counts in the averages but not in "x of y voted", and is logged with your name and the time.': 'Pour un membre qui n’a pas pu voter. Il reçoit un numéro négatif (-1, -2, ...), compte dans les moyennes mais pas dans « x sur y ont voté », et est journalisé avec votre nom et l’heure.',
     'Added votes get a negative number (-1, -2, ...), so they are easy to tell from members\' votes. They count in the averages, not in "x of y voted". Adding or deleting a vote is logged with your name and the time. To change a vote, delete it and add another.': 'Les votes ajoutés ont un numéro négatif (-1, -2, ...), pour les distinguer de ceux des membres. Ils comptent dans les moyennes, pas dans « x sur y ont voté ». L’ajout ou la suppression d’un vote est enregistré avec votre nom et l’heure. Pour changer un vote, supprimez-le et ajoutez-en un autre.',
     'These figures do not match the votes': 'Ces notes ne correspondent pas aux votes',
     'Save them anyway? The change is logged with your name and the time.': 'Les enregistrer quand même ? La modification est enregistrée avec votre nom et l’heure.',

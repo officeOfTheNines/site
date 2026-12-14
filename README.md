@@ -625,6 +625,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 | File | What it adds |
 | --- | --- |
 | `migrations/032_dinner_dashboard.sql` | Step 32: the dinner dashboard. `clubs.brigadiers_vote`; close / reopen voting without touching ratings; `admin_vote_averages` without a minimum; `admin_add_ballot`, `admin_delete_ballot` and `dinner_ballot_log`; `matched_votes` in the ratings log; emails in `admin_event_answers`. Removes `admin_recompute_from_ballots`. No data deleted. |
+| `migrations/033_wons_brigadiers_vote.sql` | Step 33: The WONs' brigadiers vote on their own dinner (`clubs.brigadiers_vote = true` for `wons`). Setting only. |
 | `migrations/031_show_votes.sql` | Step 31: `admin_dinner_votes(dinner)` for the "Show votes" button (each vote number and its scores, admins of the club only). One function; nothing changed or deleted. |
 | `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
