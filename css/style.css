@@ -859,7 +859,7 @@ body.recos-page main { max-width: none; padding: 0; }
   font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; white-space: nowrap;
 }
 .feed-count { margin-left: auto; }
-.feed-count .reco-count { font-size: 0.8rem; color: var(--muted); font-weight: 500; min-height: 0; }
+.feed-count .reco-count { font-size: 0.8rem; color: var(--brass); font-weight: 500; min-height: 0; }
 .feed-link { display: block; color: var(--text); text-decoration: none; border-radius: 6px; }
 .feed-link:hover .feed-line strong { text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 3px; }
 .feed-link:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
