@@ -61,6 +61,12 @@
     listNode.replaceChildren();
     people = rows.map(function (row) {
       var card = P.renderCard(row, urls[row.photo_path] || null);
+      // admins: the name opens the member's card editor (profile.html?profile=<id>, as on the Admin page)
+      var nameNode = club.role === 'admin' && row.profile_id ? card.querySelector('.card-name') : null;
+      if (nameNode) {
+        var editHref = N.withClub('profile.html?profile=' + encodeURIComponent(row.profile_id), club);
+        nameNode.replaceChildren(N.el('a', { className: 'card-name-link', href: editHref, title: 'Edit this card', text: nameNode.textContent }));
+      }
       // reco count (fork + number; opens their recos), filled by one call below
       var head = card.querySelector('.card-head');
       if (head && window.NinesMemberRecos) head.appendChild(N.el('span', { className: 'reco-count-slot', 'data-reco-count': row.profile_id, 'data-name': shortName(row.display_name) }));

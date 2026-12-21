@@ -631,6 +631,7 @@
     'Save final ratings': 'Enregistrer les notes finales',
     'Final ratings': 'Notes finales',
     'Dashboard': 'Tableau de bord',
+    'Edit this card': 'Modifier cette fiche',
     'Update the final ratings from the votes?': 'Mettre à jour les notes finales à partir des votes ?',
     'The final ratings are not the average of the votes (including votes added by an admin).': 'Les notes finales ne sont pas la moyenne des votes (y compris les votes ajoutés par un admin).',
     'Ratings saved.': 'Notes enregistrées.',
