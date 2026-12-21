@@ -168,7 +168,7 @@
   }
 
   function eventCard(ev, upcoming) {
-    var openLink = el('a', { className: 'button', href: dashboardUrl(ev.event_id), text: 'Open' });
+    var openLink = el('a', { className: 'button', href: dashboardUrl(ev.event_id), 'data-no-i18n': true, text: N.lang === 'fr' ? 'Ouvrir' : 'Open' });   // not the status word Ouvert
     var repliesButton = el('button', { type: 'button', className: 'button secondary', text: 'Replies' });
     repliesButton.addEventListener('click', function () { openReplies(ev); });
     var editButton = el('button', { type: 'button', className: 'button secondary', text: 'Edit' });
