@@ -75,5 +75,21 @@
     });
   }
 
-  window.NinesDinnerScores = { MODES: MODES, scoreOf: scoreOf, exactScore: exactScore, tier: tier, seasonWinners: seasonWinners, seasonNumbers: seasonNumbers, icon: icon, withScale: withScale, short: short };
+  // A club's own names for the three main criteria (clubs.rating_labels, migration 034), e.g. {"wine": "Drinks"}.
+  // {} when the club keeps the defaults, or before the migration: the default labels stay.
+  var CODE = { food: 'food', wine: 'wine', atmosphere: 'vibe' };
+  async function ratingNames(client, clubId) {
+    try {
+      var r = await client.from('clubs').select('rating_labels').eq('id', clubId).maybeSingle();
+      var l = r && !r.error && r.data && r.data.rating_labels;
+      return l && typeof l === 'object' ? l : {};
+    } catch (e) { return {}; }
+  }
+  // the label of a score mode (Overall, Food, Wine, Vibe) or of a criterion code, with the club's own name if any
+  function nameOf(names, key, fallback) {
+    var own = names && names[CODE[key] || key];
+    return own ? { text: own, own: true } : { text: fallback, own: false };
+  }
+
+  window.NinesDinnerScores = { ratingNames: ratingNames, nameOf: nameOf, MODES: MODES, scoreOf: scoreOf, exactScore: exactScore, tier: tier, seasonWinners: seasonWinners, seasonNumbers: seasonNumbers, icon: icon, withScale: withScale, short: short };
 })();

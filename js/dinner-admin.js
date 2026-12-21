@@ -222,6 +222,20 @@
     }
   });
 
+  // Replies fold on phones (closed at first, so Voting and Ratings are close at hand)
+  var phone = window.matchMedia ? window.matchMedia('(max-width: 720px)') : { matches: false };
+  function setRepliesOpen(open) {
+    $('replies-card').classList.toggle('is-collapsed', !open);
+    $('replies-collapse').setAttribute('aria-expanded', String(open || !phone.matches));
+  }
+  setRepliesOpen(!phone.matches);
+  $('replies-collapse').addEventListener('click', function () {
+    if (phone.matches) setRepliesOpen($('replies-card').classList.contains('is-collapsed'));
+  });
+  document.querySelectorAll('#dash-tiles [data-filter]').forEach(function (b) {
+    b.addEventListener('click', function () { setRepliesOpen(true); });
+  });
+
   // sync (next to Ratings): reload the votes and replies, then offer to set the ratings to the
   // averages of the votes, in a pop-up showing the figures and how the Overall is worked out
   var syncValues = null;
@@ -421,9 +435,20 @@
     $('add-vote').disabled = false;
     if (r.error) { note.textContent = ''; fail('Could not add the vote.', r.error); return; }
     $('add-vote-fields').querySelectorAll('input').forEach(function (i) { i.value = ''; });
-    note.textContent = T('Vote') + ' ' + r.data + ' ' + T('added.');
+    note.textContent = '';
+    $('add-vote-dialog').close();
+    showStatus(T('Vote') + ' ' + r.data + ' ' + T('added.'));
     await loadVoting(false);
   });
+  // adding a vote is rare: a link under the votes table opens the form in a pop-up
+  $('add-vote-open').addEventListener('click', function () {
+    $('add-vote-note').textContent = '';
+    var d = $('add-vote-dialog');
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+    var first = $('add-vote-fields').querySelector('input');
+    if (first) first.focus();
+  });
+  $('add-vote-close').addEventListener('click', function () { $('add-vote-dialog').close(); });
 
   // ---- Ratings ----
 
@@ -460,6 +485,13 @@
     if (!rd || !$('ratings-fields').children.length) return;
     var values = formValues();
     if (!keepOverall) $('ratings-overall').textContent = DA.scoreText(DA.overallOf(values, rd.weights));
+    // the SAVED final ratings against the votes: red ring on the sync icon and Compute, and a warning
+    var saved = {};
+    rd.criteria.forEach(function (c) { saved[c.code] = c.value == null ? null : Number(c.value); });
+    var stale = !!avgs.ballot_count && DA.differences(rd.criteria, saved, avgs.averages).length > 0;
+    $('ratings-compute').classList.toggle('needs-sync', stale);
+    $('dash-refresh').classList.toggle('needs-sync', stale);
+    $('ratings-mismatch').hidden = !stale;
     var n = avgs.ballot_count;
     var diffs = n ? DA.differences(rd.criteria, values, avgs.averages) : [];
     var src = $('ratings-source');
@@ -483,7 +515,7 @@
 
   function setConfirm(on) {
     saveConfirm = on;
-    $('ratings-save').textContent = T(on ? 'Save anyway' : 'Save ratings');
+    $('ratings-save').textContent = T(on ? 'Save anyway' : 'Save final ratings');
     $('ratings-cancel').hidden = !on;
     $('ratings-confirm').hidden = !on;
   }
