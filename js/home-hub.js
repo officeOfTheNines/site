@@ -1,7 +1,7 @@
 // Member home shortcuts (members/index.html), for the member's current club:
 //   - a glimpse of the members map: the club's home city with its dinners as small dots, frozen (no
 //     dragging or zooming, so scrolling the page never gets caught); the whole tile opens the map;
-//   - "Members" (how many cards are listed in the directory) and "Dinners" (the current season and how
+//   - "Members" (how many cards are listed in the directory, foreign members left out) and "Dinners" (the current season and how
 //     many dinners it has had so far);
 //   - the round + button (bottom right) that opens the map with "Add a reco" ready, for members who can post.
 // Data: clubs (map home, migration 015), club_dinner_map(club) and directory(club), which answer only to
@@ -121,7 +121,8 @@
     showPick(document.getElementById('home-dinners-pick'), medalPick(past));
     showFaces(document.getElementById('home-members-faces'), results[2].error ? [] : (results[2].data || []));
     if (membersNode) {
-      var n = results[1].error ? null : (results[1].data || []).length;
+      // cards visible in this club's directory (current access, listed), not counting foreign members
+      var n = results[1].error ? null : (results[1].data || []).filter(function (m) { return !m.foreign_member; }).length;
       membersNode.textContent = n === null ? '' : fr ? n + (n === 1 ? ' membre' : ' membres') : n + (n === 1 ? ' member' : ' members');
     }
   }
