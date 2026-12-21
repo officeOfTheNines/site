@@ -1880,3 +1880,8 @@ main:has(.dash) { max-width: 1200px; }
 .button.needs-sync, .icon-button.needs-sync { border-color: #E0533F; box-shadow: 0 0 0 3px rgba(224, 83, 63, 0.6); }
 .ratings-mismatch { margin: 6px 0 0; color: #E0533F; font-size: 0.875rem; font-weight: 500; }
 .ratings-mismatch::before { content: "⚠ "; }
+
+/* directory, admins: the member's name opens their card editor */
+.card-name-link { color: inherit; text-decoration: none; }
+.card-name-link:hover { text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 4px; }
+.card-name-link:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; border-radius: 4px; }
