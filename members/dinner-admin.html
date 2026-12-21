@@ -145,7 +145,7 @@
             <section class="panel dash-card" aria-labelledby="ratings-heading">
               <div class="section-head">
                 <div class="dash-heading">
-                  <h2 id="ratings-heading">Ratings</h2>
+                  <h2 id="ratings-heading">Final ratings</h2>
                   <button type="button" class="icon-button" id="dash-refresh" aria-label="Update the ratings from the votes" title="Update the ratings from the votes">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                   </button>
@@ -156,6 +156,7 @@
               <form id="ratings-form" novalidate hidden>
                 <div class="dash-boxes" id="ratings-fields"></div>
                 <p class="ratings-overall"><span class="count-label">Overall</span> <span class="muted small" id="ratings-weights" data-no-i18n></span> <strong id="ratings-overall" data-no-i18n>–</strong></p>
+                <p class="ratings-mismatch" id="ratings-mismatch" role="status" hidden>The final ratings are not the average of the votes (including votes added by an admin).</p>
                 <p class="muted small" id="ratings-help"></p>
                 <div class="message warning" id="ratings-warning" hidden>
                   <p><strong>These figures do not match the votes</strong></p>
@@ -164,7 +165,7 @@
                 </div>
                 <div class="row-actions">
                   <button type="button" class="button secondary" id="ratings-compute">Compute from votes</button>
-                  <button type="submit" class="button" id="ratings-save">Save ratings</button>
+                  <button type="submit" class="button" id="ratings-save">Save final ratings</button>
                   <button type="button" class="button secondary" id="ratings-cancel" hidden>Cancel</button>
                   <span class="muted small" id="ratings-note" aria-live="polite"></span>
                 </div>
@@ -221,7 +222,7 @@
 
   <dialog id="sync-dialog" class="dialog choice-dialog" aria-labelledby="sync-dialog-heading">
     <button type="button" class="icon-button dialog-close" id="sync-dialog-close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-    <h2 id="sync-dialog-heading">Update the ratings from the votes?</h2>
+    <h2 id="sync-dialog-heading">Update the final ratings from the votes?</h2>
     <p class="muted small" id="sync-dialog-count" data-no-i18n></p>
     <div class="dash-table-wrap"><table class="votes-table sync-table" id="sync-table" data-no-i18n></table></div>
     <div class="sync-formula">

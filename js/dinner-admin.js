@@ -485,6 +485,13 @@
     if (!rd || !$('ratings-fields').children.length) return;
     var values = formValues();
     if (!keepOverall) $('ratings-overall').textContent = DA.scoreText(DA.overallOf(values, rd.weights));
+    // the SAVED final ratings against the votes: red ring on the sync icon and Compute, and a warning
+    var saved = {};
+    rd.criteria.forEach(function (c) { saved[c.code] = c.value == null ? null : Number(c.value); });
+    var stale = !!avgs.ballot_count && DA.differences(rd.criteria, saved, avgs.averages).length > 0;
+    $('ratings-compute').classList.toggle('needs-sync', stale);
+    $('dash-refresh').classList.toggle('needs-sync', stale);
+    $('ratings-mismatch').hidden = !stale;
     var n = avgs.ballot_count;
     var diffs = n ? DA.differences(rd.criteria, values, avgs.averages) : [];
     var src = $('ratings-source');
@@ -508,7 +515,7 @@
 
   function setConfirm(on) {
     saveConfirm = on;
-    $('ratings-save').textContent = T(on ? 'Save anyway' : 'Save ratings');
+    $('ratings-save').textContent = T(on ? 'Save anyway' : 'Save final ratings');
     $('ratings-cancel').hidden = !on;
     $('ratings-confirm').hidden = !on;
   }

@@ -168,7 +168,7 @@
   }
 
   function eventCard(ev, upcoming) {
-    var openLink = el('a', { className: 'button', href: dashboardUrl(ev.event_id), 'data-no-i18n': true, text: N.lang === 'fr' ? 'Ouvrir' : 'Open' });   // not the status word Ouvert
+    var openLink = el('a', { className: 'button', href: dashboardUrl(ev.event_id), text: 'Dashboard' });
     var repliesButton = el('button', { type: 'button', className: 'button secondary', text: 'Replies' });
     repliesButton.addEventListener('click', function () { openReplies(ev); });
     var editButton = el('button', { type: 'button', className: 'button secondary', text: 'Edit' });
@@ -554,6 +554,22 @@
     var n = d.ballot_count || 0;
     loadBox.hidden = n === 0;
     loadNote.textContent = n === 1 ? '1 vote' : n + ' votes';
+    checkFinal();
+  }
+
+  // Red ring + warning on "Load ratings from votes" when the saved final ratings are not the average of
+  // the votes (members' votes and votes added by an admin)
+  async function checkFinal() {
+    var d = rt.data, warn = document.getElementById('ratings-mismatch');
+    var off = function () { loadButton.classList.remove('needs-sync'); warn.hidden = true; };
+    if (!d || !(d.ballot_count > 0)) { off(); return; }
+    var r = await client.rpc('admin_vote_averages', { p_event: rt.event.event_id });
+    if (r.error || !r.data) { off(); return; }
+    var saved = {};
+    d.criteria.forEach(function (c) { saved[c.code] = c.value == null ? null : Number(c.value); });
+    var diffs = DA.differences(d.criteria, saved, r.data.averages || {});
+    loadButton.classList.toggle('needs-sync', diffs.length > 0);
+    warn.hidden = !diffs.length;
   }
 
   // the club's Overall: sum(weight x score) / sum(weights), only when every weighted score is there
