@@ -282,7 +282,10 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   admins can open them, through links that expire. Club admins upload, replace and remove a dinner's menu on
   its dashboard (step 35); the office can still use the Supabase dashboard (**Storage → menus**) or a script.
   On the members' map, **View menu** opens the menu in a pop-up over the map (`js/menu-viewer.js`: a PDF in a
-  frame, a photo as an image, a Google Drive link in Drive's preview, with **Open in a new tab**).
+  frame, a photo as an image, a Google Drive link in Drive's preview, with **Open in a new tab**). On phones
+  (a frame there shows a PDF at its printed size, with no zoom) the pop-up fills the screen and each page is
+  drawn at the screen's width by pdf.js (`js/vendor/pdfjs`, Mozilla, Apache 2.0, served from this site);
+  pinch, double-tap and − / + zoom from 1x to 4x, one finger scrolls. A Drive link opens in a new tab there.
 - The dinners and venues from both dinner maps' Google Sheets were loaded once with a private SQL file (it
   holds members' names, so it is not in this repo).
 - Importing a sheet row: find the venue with the same rules as Recos duplicates (same map id, or within

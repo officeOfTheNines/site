@@ -1936,3 +1936,19 @@ main:has(.dash) { max-width: 1200px; }
 .photo-manager { width: min(640px, calc(100vw - 24px)); max-height: min(92vh, 1000px); overflow-y: auto; }
 .photo-manager .dialog-close { position: absolute; top: 10px; right: 10px; }
 .photo-manager h2 { margin-top: 0; padding-right: 40px; }
+
+/* the menu pop-up on phones: pages drawn at the screen's width (js/menu-viewer.js), zoom 1x-4x */
+.menu-scroll { width: 100%; height: 100%; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; border-radius: 8px; background: #fff; }
+.menu-pages { width: 100%; }
+.menu-page { display: block; width: 100%; height: auto; }
+.menu-page + .menu-page { border-top: 6px solid var(--panel); }
+.menu-zoom-buttons { display: inline-flex; gap: 4px; }
+.menu-zoom { font-size: 1.4rem; line-height: 1; -webkit-tap-highlight-color: transparent; }
+.menu-zoom:disabled { opacity: 0.35; }
+@media (max-width: 700px) {
+  .menu-view { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; border: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .menu-view-title { font-size: 1.05rem; }
+  .menu-view-body { align-items: stretch; }
+  #menu-view-tab { display: none; }   /* phones: the zoom is here; the new tab is not needed */
+}
