@@ -214,14 +214,49 @@
   // the others (same size), and every other pin fades to 45%. Cleared completely when its card closes (tap on the empty map,
   // X, swipe down, Escape), when another pin is chosen, and on any change of view, club, score or redraw;
   // clearing also removes a link's dinner / venue id from the address bar so a refresh does not reselect it.
+  // Dinner cards on wider screens: a panel down the right-hand side, as on the public dinner map (not a popup).
   var cardSheet = null;
+  var sidePanel = null;
   var selected = null;
   var FOCUS_ZOOM = 16;
-  function bindCard(marker, contentFn, popupOptions) {
+  var SIDE_WIDTH = 400;
+  function bindCard(marker, contentFn, popupOptions, side) {
     marker.bindPopup(contentFn, popupOptions);
-    marker.off('click', marker._openPopup, marker);   // our own click handler picks popup or sheet
+    marker.off('click', marker._openPopup, marker);   // our own click handler picks popup, panel or sheet
     marker.on('click', function () { showCard(marker); });
     marker.cardContent = contentFn;
+    marker.sideCard = !!side;
+  }
+  function usesSide(marker) { return !!(marker && marker.sideCard && sidePanel && !(cardSheet && window.NinesCardSheet.isPhone())); }
+  function makeSidePanel() {
+    var panel = el('aside', { className: 'card-side', id: 'card-side', 'aria-label': 'Selected restaurant', hidden: true });
+    var close = el('button', { type: 'button', className: 'card-side-close', 'aria-label': 'Close', title: 'Close', text: '✕' });
+    var body = el('div', { className: 'card-side-body', 'aria-live': 'polite' });
+    panel.appendChild(close);
+    panel.appendChild(body);
+    document.body.appendChild(panel);
+    close.addEventListener('click', function () { closeSide(); clearSelection(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) { closeSide(); clearSelection(); } });
+    return { panel: panel, body: body };
+  }
+  function openSide(node, keepScroll) {
+    var top = keepScroll ? sidePanel.panel.scrollTop : 0;
+    sidePanel.body.replaceChildren(node);
+    sidePanel.panel.hidden = false;
+    sidePanel.panel.scrollTop = top;
+    document.body.classList.add('has-card-side');
+  }
+  function closeSide() {
+    if (!sidePanel || sidePanel.panel.hidden) return;
+    sidePanel.panel.hidden = true;
+    sidePanel.body.replaceChildren();
+    document.body.classList.remove('has-card-side');
+  }
+  // the pin must not sit under the panel: move the map left when it would
+  function keepClearOfSide(marker) {
+    var pt = map.latLngToContainerPoint(marker.getLatLng());
+    var limit = map.getSize().x - SIDE_WIDTH - 48;
+    if (pt.x > limit) map.panBy([pt.x - limit + 40, 0], { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
   function select(marker) {
     if (selected === marker) return;
@@ -247,9 +282,18 @@
   function showCard(marker, sheetOptions) {
     if (cardSheet && window.NinesCardSheet.isPhone()) {
       map.closePopup();
+      closeSide();
       cardSheet.show(marker.cardContent(), marker.getLatLng(), sheetOptions);
+    } else if (usesSide(marker)) {
+      if (cardSheet) cardSheet.close();
+      map.closePopup();
+      select(marker);              // before the content, so a refit finds it selected
+      openSide(marker.cardContent());
+      if (!(sheetOptions && sheetOptions.noPan)) keepClearOfSide(marker);
+      return;
     } else {
       if (cardSheet) cardSheet.close();
+      closeSide();
       marker.openPopup();
     }
     select(marker);
@@ -258,10 +302,12 @@
   function rerenderCard() {
     if (!selected) return;
     if (cardSheet && window.NinesCardSheet.isPhone()) { cardSheet.show(selected.cardContent(), selected.getLatLng(), { nudge: false, keepState: true }); return; }
+    if (usesSide(selected) && sidePanel && !sidePanel.panel.hidden) { openSide(selected.cardContent(), true); return; }
     if (selected.isPopupOpen && selected.isPopupOpen()) { var popup = selected.getPopup(); popup.setContent(selected.cardContent()); popup.update(); }
   }
   function closeCards() {
     map.closePopup();
+    closeSide();
     if (cardSheet) cardSheet.close();
     clearSelection();
   }
@@ -316,8 +362,9 @@
     if (phone) showCard(marker, { nudge: false });
     var z = FOCUS_ZOOM;
     var covered = phone ? cardSheet.peekHeight() : 0;
-    var target = map.unproject(map.project(marker.getLatLng(), z).add([0, covered / 2]), z);
-    if (!phone) map.once('moveend', function () { showCard(marker); });
+    var side = !phone && usesSide(marker) ? SIDE_WIDTH : 0;   // the side panel covers the right: centre in what is left
+    var target = map.unproject(map.project(marker.getLatLng(), z).add([side / 2, covered / 2]), z);
+    if (!phone) map.once('moveend', function () { showCard(marker, { noPan: true }); });
     map.flyTo(target, z, { animate: !reduce, duration: 0.6 });
   }
 
@@ -811,6 +858,7 @@
   }
 
   function draw() {
+    closeSide();
     clearSelection();
     Object.keys(markers).forEach(function (id) { markers[id].remove(); });
     markers = {};
@@ -1476,6 +1524,7 @@
     map.getContainer().classList.toggle('show-season-badges', map.getZoom() >= BADGE_ZOOM);
   }
   function drawDinners() {
+    closeSide();
     clearSelection();
     Object.keys(dinnerMarkers).forEach(function (id) { dinnerMarkers[id].remove(); });
     dinnerMarkers = {};
@@ -1495,7 +1544,7 @@
         className: 'dinner-leaflet-popup', minWidth: 260, maxWidth: 340,
         maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)),
         autoPanPaddingTopLeft: [16, 140], autoPanPaddingBottomRight: [16, 96]
-      });
+      }, true);   // wider screens: in the side panel
       dinnerMarkers[v.id] = marker;
     });
     applyEventsFilter();
@@ -1859,6 +1908,9 @@
     map = L.map('recos-map', { zoomControl: false, touchZoom: true, doubleClickZoom: true }).setView([start.lat, start.lng], start.zoom);
     watchMember();
     cardSheet = window.NinesCardSheet ? window.NinesCardSheet.create(map, { onClose: clearSelection }) : null;   // phone cards
+    sidePanel = makeSidePanel();   // dinner cards on wider screens
+    map.on('click', function () { if (sidePanel && !sidePanel.panel.hidden) { closeSide(); clearSelection(); } });   // tap on the empty map
+    window.matchMedia('(max-width: 700px)').addEventListener('change', function () { if (selected && selected.sideCard) closeCards(); });
     map.on('popupclose', function (e) { if (selected && e.popup === selected.getPopup()) clearSelection(); });
     map.on('zoomend', showBadgesForZoom);   // season badges only from BADGE_ZOOM
     map.on('moveend resize', function () { if (PIN_PICK) placePins(); });   // which reco pins show, after each move or zoom (when on)

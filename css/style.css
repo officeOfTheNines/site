@@ -1907,3 +1907,24 @@ main:has(.dash) { max-width: 1200px; }
   border-radius: 50%; color: var(--brass); }
 .dc-admin:hover { background: rgba(200, 163, 95, 0.12); }
 .dc-admin:focus-visible { outline: 3px solid var(--brass); outline-offset: 1px; }
+
+/* members' map, wider screens: a dinner's card in a panel down the right-hand side, as on the public dinner
+   map (js/recos.js; phones keep the bottom sheet). The map's right-hand buttons move clear of it. */
+.card-side { display: none; }
+@media (min-width: 701px) {
+  .card-side:not([hidden]) {
+    display: block; position: fixed; z-index: 1050; top: 0; right: 0; bottom: 0; width: 400px;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(20px + env(safe-area-inset-top)) 28px 32px;
+    background: var(--panel); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  }
+  .card-side-close {
+    position: sticky; top: 0; float: right; z-index: 1; width: 40px; height: 40px; margin: -8px -14px 0 8px;
+    background: var(--panel); border: 0; border-radius: 50%; color: var(--muted); font-size: 1.1rem; cursor: pointer;
+  }
+  .card-side-close:hover { color: var(--text); }
+  .card-side-close:focus-visible { outline: 3px solid var(--brass); outline-offset: -3px; }
+  .card-side .dc-name { font-size: 2.1rem; line-height: 1.1; margin: 8px 0; }
+  body.recos-page.has-card-side .leaflet-right { right: 400px; }
+  body.recos-page.has-card-side .recos-bar { right: calc(408px + env(safe-area-inset-right)); }
+}

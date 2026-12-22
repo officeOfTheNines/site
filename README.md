@@ -523,8 +523,10 @@ of which checks the caller is an admin of the dinner's club.
 - Up to 700 px wide, a Reco or Dinner card opens as a **bottom sheet** instead of a popup, copied from the public
   dinner map (`js/card-sheet.js`): it peeks up to the score (Dinner) or to Directions (Reco); drag it up, tap
   the handle or tap the card to open it fully; drag down to go back to the peek or close; the X, Escape or a
-  tap on the empty map closes it. The map nudges so the chosen pin stays visible above the peek. Wider screens
-  keep the Leaflet popup.
+  tap on the empty map closes it. The map nudges so the chosen pin stays visible above the peek. On wider
+  screens a Dinner card opens in a **panel down the right-hand side** (400 px, full height), as on the public
+  dinner map: the zoom and find-me buttons move left of it, the map pans so the pin is not under it, and the
+  X, Escape or a tap on the empty map closes it. Reco cards keep the Leaflet popup.
 
 #### Claude's read access to replies (optional)
 
@@ -934,13 +936,14 @@ server (English and French, phone). To do: live, after running `025_partner_club
 
 #### Step 35: menus from the dashboard
 
-Ran: locally (11 database checks; 72 browser checks in English and French, phone and desktop). To do: live,
+Ran: locally (11 database checks; 82 browser checks in English and French, phone and desktop). To do: live,
 after running `035_menu_upload.sql`.
 
 - [ ] Dashboard > Menu > **Upload menu** with a PDF: "A menu is uploaded."; **View menu** shows it in a pop-up.
 - [ ] **Replace menu** with a photo, then **Remove**: Storage → menus no longer holds the old files.
 - [ ] Members' map as a member: **View menu** opens the pop-up (no new tab); no dashboard icon.
 - [ ] As an admin: the gold icon on a dinner card opens its dashboard.
+- [ ] On a laptop, Dinners: a pin opens its card in the right-hand panel; X, Escape or a tap on the map closes it.
 
 #### Step 32: dinner dashboard
 
@@ -1048,7 +1051,7 @@ Ran: the functions on a local copy with both clubs' dinners, and the pages in Ch
 (desktop, 375 px and 320 px phones, French). To do: live, after running `012_events_map.sql`.
 
 - [ ] **Events shows the club's dinners, coloured like the dinner map; Recos brings the recos back, same view.**
-- [ ] **A pin's popup lists every dinner at that restaurant; Menu opens the menu.**
+- [ ] **A pin's card (right-hand panel on a laptop) lists every dinner at that restaurant; View menu opens the menu in a pop-up.**
 - [ ] **A member of both clubs switches club in the top bar: the Events pins, legend and the home panel follow.**
 - [ ] **A member of one club sees no switch.**
 
