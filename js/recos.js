@@ -214,14 +214,49 @@
   // the others (same size), and every other pin fades to 45%. Cleared completely when its card closes (tap on the empty map,
   // X, swipe down, Escape), when another pin is chosen, and on any change of view, club, score or redraw;
   // clearing also removes a link's dinner / venue id from the address bar so a refresh does not reselect it.
+  // Dinner cards on wider screens: a panel down the right-hand side, as on the public dinner map (not a popup).
   var cardSheet = null;
+  var sidePanel = null;
   var selected = null;
   var FOCUS_ZOOM = 16;
-  function bindCard(marker, contentFn, popupOptions) {
+  var SIDE_WIDTH = 400;
+  function bindCard(marker, contentFn, popupOptions, side) {
     marker.bindPopup(contentFn, popupOptions);
-    marker.off('click', marker._openPopup, marker);   // our own click handler picks popup or sheet
+    marker.off('click', marker._openPopup, marker);   // our own click handler picks popup, panel or sheet
     marker.on('click', function () { showCard(marker); });
     marker.cardContent = contentFn;
+    marker.sideCard = !!side;
+  }
+  function usesSide(marker) { return !!(marker && marker.sideCard && sidePanel && !(cardSheet && window.NinesCardSheet.isPhone())); }
+  function makeSidePanel() {
+    var panel = el('aside', { className: 'card-side', id: 'card-side', 'aria-label': 'Selected restaurant', hidden: true });
+    var close = el('button', { type: 'button', className: 'card-side-close', 'aria-label': 'Close', title: 'Close', text: '✕' });
+    var body = el('div', { className: 'card-side-body', 'aria-live': 'polite' });
+    panel.appendChild(close);
+    panel.appendChild(body);
+    document.body.appendChild(panel);
+    close.addEventListener('click', function () { closeSide(); clearSelection(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) { closeSide(); clearSelection(); } });
+    return { panel: panel, body: body };
+  }
+  function openSide(node, keepScroll) {
+    var top = keepScroll ? sidePanel.panel.scrollTop : 0;
+    sidePanel.body.replaceChildren(node);
+    sidePanel.panel.hidden = false;
+    sidePanel.panel.scrollTop = top;
+    document.body.classList.add('has-card-side');
+  }
+  function closeSide() {
+    if (!sidePanel || sidePanel.panel.hidden) return;
+    sidePanel.panel.hidden = true;
+    sidePanel.body.replaceChildren();
+    document.body.classList.remove('has-card-side');
+  }
+  // the pin must not sit under the panel: move the map left when it would
+  function keepClearOfSide(marker) {
+    var pt = map.latLngToContainerPoint(marker.getLatLng());
+    var limit = map.getSize().x - SIDE_WIDTH - 48;
+    if (pt.x > limit) map.panBy([pt.x - limit + 40, 0], { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
   function select(marker) {
     if (selected === marker) return;
@@ -247,9 +282,18 @@
   function showCard(marker, sheetOptions) {
     if (cardSheet && window.NinesCardSheet.isPhone()) {
       map.closePopup();
+      closeSide();
       cardSheet.show(marker.cardContent(), marker.getLatLng(), sheetOptions);
+    } else if (usesSide(marker)) {
+      if (cardSheet) cardSheet.close();
+      map.closePopup();
+      select(marker);              // before the content, so a refit finds it selected
+      openSide(marker.cardContent());
+      if (!(sheetOptions && sheetOptions.noPan)) keepClearOfSide(marker);
+      return;
     } else {
       if (cardSheet) cardSheet.close();
+      closeSide();
       marker.openPopup();
     }
     select(marker);
@@ -258,10 +302,12 @@
   function rerenderCard() {
     if (!selected) return;
     if (cardSheet && window.NinesCardSheet.isPhone()) { cardSheet.show(selected.cardContent(), selected.getLatLng(), { nudge: false, keepState: true }); return; }
+    if (usesSide(selected) && sidePanel && !sidePanel.panel.hidden) { openSide(selected.cardContent(), true); return; }
     if (selected.isPopupOpen && selected.isPopupOpen()) { var popup = selected.getPopup(); popup.setContent(selected.cardContent()); popup.update(); }
   }
   function closeCards() {
     map.closePopup();
+    closeSide();
     if (cardSheet) cardSheet.close();
     clearSelection();
   }
@@ -316,8 +362,9 @@
     if (phone) showCard(marker, { nudge: false });
     var z = FOCUS_ZOOM;
     var covered = phone ? cardSheet.peekHeight() : 0;
-    var target = map.unproject(map.project(marker.getLatLng(), z).add([0, covered / 2]), z);
-    if (!phone) map.once('moveend', function () { showCard(marker); });
+    var side = !phone && usesSide(marker) ? SIDE_WIDTH : 0;   // the side panel covers the right: centre in what is left
+    var target = map.unproject(map.project(marker.getLatLng(), z).add([side / 2, covered / 2]), z);
+    if (!phone) map.once('moveend', function () { showCard(marker, { noPan: true }); });
     map.flyTo(target, z, { animate: !reduce, duration: 0.6 });
   }
 
@@ -524,6 +571,7 @@
   // first, each with its attendee count (past_dinner_attendees: members of that club only) and a link
   // to the dinner in the Dinners view. Nothing at all for clubs the member is not in.
   var memberClubs = [];          // [{ club_id, name }] where the member has a role
+  var myAccessClubs = [];        // access.clubs as given (role per club), for the admin icon on dinner cards
   var venueDinnersPromise = null;
   function venueDinners() {
     if (venueDinnersPromise) return venueDinnersPromise;
@@ -810,6 +858,7 @@
   }
 
   function draw() {
+    closeSide();
     clearSelection();
     Object.keys(markers).forEach(function (id) { markers[id].remove(); });
     markers = {};
@@ -1475,6 +1524,7 @@
     map.getContainer().classList.toggle('show-season-badges', map.getZoom() >= BADGE_ZOOM);
   }
   function drawDinners() {
+    closeSide();
     clearSelection();
     Object.keys(dinnerMarkers).forEach(function (id) { dinnerMarkers[id].remove(); });
     dinnerMarkers = {};
@@ -1494,7 +1544,7 @@
         className: 'dinner-leaflet-popup', minWidth: 260, maxWidth: 340,
         maxHeight: Math.max(260, Math.round(window.innerHeight * 0.62)),
         autoPanPaddingTopLeft: [16, 140], autoPanPaddingBottomRight: [16, 96]
-      });
+      }, true);   // wider screens: in the side panel
       dinnerMarkers[v.id] = marker;
     });
     applyEventsFilter();
@@ -1542,17 +1592,23 @@
     return true;
   }
 
-  async function openMenu(url) {
-    if (/^https:\/\//.test(url)) { window.open(url, '_blank', 'noopener'); return; }
-    var tab = window.open('', '_blank');   // opened now, so the browser does not block it
-    var result = await client.storage.from('menus').createSignedUrl(url.replace(/^menus\//, ''), 300);
-    if (result.error || !result.data || !result.data.signedUrl) {
-      if (tab) tab.close();
-      showError('Could not open the menu. ' + N.friendlyError(result.error));
-      return;
-    }
-    if (tab) { tab.opener = null; tab.location = result.data.signedUrl; }
-    else window.location.assign(result.data.signedUrl);
+  // the menu in a pop-up over the map (js/menu-viewer.js), as on the public dinner maps
+  function T(x) { return window.NinesI18n ? window.NinesI18n.translate(x) : x; }
+  function openMenu(url, venueName) {
+    if (window.NinesMenuViewer) window.NinesMenuViewer.open(url, (venueName ? venueName + ' · ' : '') + T('Menu'));
+  }
+
+  // admins of the dinners' club: a small icon on each dinner card opens its dashboard
+  function dinnerAdmin() {
+    var c = (myAccessClubs || []).find(function (x) { return x.club_id === dinnerClubId; });
+    return !!(c && c.role === 'admin');
+  }
+  var OPEN_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+  function dashLink(d) {
+    var a = el('a', { className: 'dc-admin', href: 'dinner-admin.html?club=' + encodeURIComponent(dinnerClubId) + '&dinner=' + encodeURIComponent(d.event_id),
+                      title: T('Dinner dashboard'), 'aria-label': T('Dinner dashboard') });   // inside the season line, which i18n skips
+    a.innerHTML = OPEN_ICON;
+    return a;
   }
 
   // ---- The dinner card, as on the dinner maps (season · month · number, name, address, brigadiers,
@@ -1598,7 +1654,9 @@
   function dinnerCard(d, v, first) {
     var go = null;
     var card = el('section', { className: 'dinner-card' + (first ? '' : ' dinner-card-earlier') });
-    card.appendChild(el('p', { className: 'dc-eyebrow', 'data-no-i18n': true, text: eyebrowOf(d) }));
+    var eyebrow = el('p', { className: 'dc-eyebrow', 'data-no-i18n': true, text: eyebrowOf(d) });
+    if (dinnerAdmin()) { eyebrow.classList.add('has-admin'); eyebrow.appendChild(dashLink(d)); }
+    card.appendChild(eyebrow);
     // "Winner of Season 3 · Overall, Food": every category this dinner won, next to the venue name
     // (earlier dinners: under their season line)
     var wonIn = S.MODES.filter(function (m) { return (winnersByMode[m.key] || {})[d.event_id]; });
@@ -1650,7 +1708,7 @@
     var buttons = first && go ? el('div', { className: 'dc-actions' }, [go.directions]) : null;
     if (d.menu_url) {
       var menu = el('button', { type: 'button', className: 'dc-menu', text: 'View menu' });
-      menu.addEventListener('click', function () { openMenu(d.menu_url); });
+      menu.addEventListener('click', function () { openMenu(d.menu_url, v.name); });
       if (buttons) buttons.appendChild(menu); else card.appendChild(menu);
     }
     if (buttons) card.appendChild(buttons);
@@ -1795,6 +1853,7 @@
     if (!access) return;
     homeClub = N.pickClub(access, false);
     if (window.NinesMemberRecos) window.NinesMemberRecos.start(access);
+    myAccessClubs = access.clubs || [];
     memberClubs = (access.clubs || []).filter(function (c) { return c.role; }).map(function (c) { return { club_id: c.club_id, name: c.name }; });
     // the clubs this person can post as (default: this site's club)
     var postable = (access.clubs || []).filter(function (c) { return c.role; });
@@ -1849,6 +1908,9 @@
     map = L.map('recos-map', { zoomControl: false, touchZoom: true, doubleClickZoom: true }).setView([start.lat, start.lng], start.zoom);
     watchMember();
     cardSheet = window.NinesCardSheet ? window.NinesCardSheet.create(map, { onClose: clearSelection }) : null;   // phone cards
+    sidePanel = makeSidePanel();   // dinner cards on wider screens
+    map.on('click', function () { if (sidePanel && !sidePanel.panel.hidden) { closeSide(); clearSelection(); } });   // tap on the empty map
+    window.matchMedia('(max-width: 700px)').addEventListener('change', function () { if (selected && selected.sideCard) closeCards(); });
     map.on('popupclose', function (e) { if (selected && e.popup === selected.getPopup()) clearSelection(); });
     map.on('zoomend', showBadgesForZoom);   // season badges only from BADGE_ZOOM
     map.on('moveend resize', function () { if (PIN_PICK) placePins(); });   // which reco pins show, after each move or zoom (when on)

@@ -554,6 +554,58 @@
     $('ratings-note').textContent = T(diffs.length ? 'Saved. The difference from the votes is logged.' : 'Saved.');
   });
 
+  // ---- Menu (step 35): a PDF or a photo in the club's folder of the private menus bucket ----
+
+  var menuUrl = null;
+  var MENU_TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  function ownFile(url) { return !!url && !!slug && url.indexOf('menus/' + slug + '/') === 0; }
+
+  async function loadMenu() {
+    var r = await client.rpc('admin_event_menu', { p_event: ev.event_id });
+    if (r.error) { $('dash-menu-state').textContent = T('Could not load the menu.'); return; }
+    menuUrl = r.data || null;
+    renderMenu();
+  }
+  function renderMenu() {
+    $('dash-menu-state').textContent = T(menuUrl ? (/^https:/.test(menuUrl) ? 'A link to the menu is set.' : 'A menu is uploaded.') : 'No menu yet.');
+    $('dash-menu-view').hidden = !menuUrl;
+    $('dash-menu-remove').hidden = !menuUrl;
+    $('dash-menu-upload-text').textContent = T(menuUrl ? 'Replace menu' : 'Upload menu');
+  }
+  $('dash-menu-view').addEventListener('click', function () {
+    if (window.NinesMenuViewer) window.NinesMenuViewer.open(menuUrl, (ev.venue_name ? ev.venue_name + ' · ' : '') + T('Menu'));
+  });
+  $('dash-menu-input').addEventListener('change', async function () {
+    var input = this, file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    var ext = MENU_TYPES[file.type];
+    if (!ext) { showError(T('The menu must be a PDF or a photo (JPEG, PNG, WebP).')); return; }
+    if (file.size > 20 * 1024 * 1024) { showError(T('The menu is too large: up to 20 MB.')); return; }
+    if (!slug) { showError(T('Could not upload the menu.')); return; }
+    var old = menuUrl;
+    var path = slug + '/' + ev.event_id.slice(0, 8) + '-' + Date.now() + '.' + ext;
+    $('dash-menu-state').textContent = T('Uploading…');
+    var up = await client.storage.from('menus').upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error) { renderMenu(); fail('Could not upload the menu.', up.error); return; }
+    var r = await client.rpc('admin_set_menu', { p_event: ev.event_id, p_menu: 'menus/' + path });
+    if (r.error) { client.storage.from('menus').remove([path]); renderMenu(); fail('Could not upload the menu.', r.error); return; }
+    if (ownFile(old)) client.storage.from('menus').remove([old.replace(/^menus\//, '')]);   // the replaced file
+    menuUrl = r.data;
+    renderMenu();
+    showStatus(old ? 'Menu replaced.' : 'Menu uploaded.');
+  });
+  $('dash-menu-remove').addEventListener('click', async function () {
+    if (!window.confirm(T('Remove this dinner\'s menu? Members will no longer see it.'))) return;
+    var old = menuUrl;
+    var r = await client.rpc('admin_set_menu', { p_event: ev.event_id, p_menu: null });
+    if (r.error) { fail('Could not remove the menu.', r.error); return; }
+    if (ownFile(old)) client.storage.from('menus').remove([old.replace(/^menus\//, '')]);
+    menuUrl = null;
+    renderMenu();
+    showStatus('Menu removed.');
+  });
+
   // ---- Photos ----
 
   async function loadPhotos() {
@@ -621,5 +673,6 @@
     await loadVoting(true);
     await loadReplies();
     loadPhotos();
+    loadMenu();
   });
 })();

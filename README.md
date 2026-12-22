@@ -279,8 +279,10 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   script. A venue used by a club event cannot be deleted, and removing its last reco keeps it.
 - **Menus** (step 10) live in the private `menus` bucket at `menus/<club slug>/<file>` (for example
   `menus/nines/1.1.pdf`), and `club_events.menu_url` holds that path. Only members of that club and super
-  admins can open them, through links that expire; the office uploads them (Supabase dashboard,
-  **Storage → menus**, or an import script).
+  admins can open them, through links that expire. Club admins upload, replace and remove a dinner's menu on
+  its dashboard (step 35); the office can still use the Supabase dashboard (**Storage → menus**) or a script.
+  On the members' map, **View menu** opens the menu in a pop-up over the map (`js/menu-viewer.js`: a PDF in a
+  frame, a photo as an image, a Google Drive link in Drive's preview, with **Open in a new tab**).
 - The dinners and venues from both dinner maps' Google Sheets were loaded once with a private SQL file (it
   holds members' names, so it is not in this repo).
 - Importing a sheet row: find the venue with the same rules as Recos duplicates (same map id, or within
@@ -376,6 +378,12 @@ on each card in Manage dinners (which stays the list of all dinners).
   (never reused), tagged "Added by admin", count in the averages but not in "x of y voted". Deleting a
   member's vote leaves the Voted marks (a vote is never linked to a member). Adds and deletes are logged in
   `dinner_ballot_log` (dinner, add/delete, number, scores, admin, time). A vote is never edited.
+- **Menu** (under Details): **Upload menu** (a PDF or a photo, up to 20 MB) puts it in the club's folder of
+  the private `menus` bucket and sets the dinner's menu; **View menu** opens it in a pop-up; **Replace menu**
+  and **Remove** delete the old file (a menu given as an https link is only unset). Database:
+  `admin_event_menu`, `admin_set_menu` (a file must be in the dinner's own club folder).
+- **On the members' map**, admins of the club see a small gold icon at the end of each dinner card's season
+  line: it opens that dinner's dashboard.
 - **Brigadiers voting** is a club setting (`clubs.brigadiers_vote`, off by default; The Nines and Les Ronds
   stay off), changed on the Voting card. Off: a dinner's brigadiers do not vote on it.
 - **Ratings**: a sync icon next to the heading reloads the votes and replies, then opens a pop-up with each figure now and from the votes, the Overall formula with the club's weights, and **Update ratings** (saves the averages; the Overall is never stored, it is always worked out from the saved ratings). One box per criterion (starts at 0), live Overall with the club's weights. **Compute from votes**
@@ -515,8 +523,10 @@ of which checks the caller is an admin of the dinner's club.
 - Up to 700 px wide, a Reco or Dinner card opens as a **bottom sheet** instead of a popup, copied from the public
   dinner map (`js/card-sheet.js`): it peeks up to the score (Dinner) or to Directions (Reco); drag it up, tap
   the handle or tap the card to open it fully; drag down to go back to the peek or close; the X, Escape or a
-  tap on the empty map closes it. The map nudges so the chosen pin stays visible above the peek. Wider screens
-  keep the Leaflet popup.
+  tap on the empty map closes it. The map nudges so the chosen pin stays visible above the peek. On wider
+  screens a Dinner card opens in a **panel down the right-hand side** (400 px, full height), as on the public
+  dinner map: the zoom and find-me buttons move left of it, the map pans so the pin is not under it, and the
+  X, Escape or a tap on the empty map closes it. Reco cards keep the Leaflet popup.
 
 #### Claude's read access to replies (optional)
 
@@ -627,6 +637,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 | `migrations/032_dinner_dashboard.sql` | Step 32: the dinner dashboard. `clubs.brigadiers_vote`; close / reopen voting without touching ratings; `admin_vote_averages` without a minimum; `admin_add_ballot`, `admin_delete_ballot` and `dinner_ballot_log`; `matched_votes` in the ratings log; emails in `admin_event_answers`. Removes `admin_recompute_from_ballots`. No data deleted. |
 | `migrations/033_wons_brigadiers_vote.sql` | Step 33: The WONs' brigadiers vote on their own dinner (`clubs.brigadiers_vote = true` for `wons`). Setting only. |
 | `migrations/034_rating_names.sql` | Step 34: `clubs.rating_labels` lets a club rename Plate / Bottles / Atmosphere (e.g. `{"wine": "Drinks"}`); `dinner_criteria` uses it, and the map and Seasons pages read it. Scores stay in `club_events`. Sets Drinks for The WONs. |
+| `migrations/035_menu_upload.sql` | Step 35: club admins add, replace and remove files in their club's folder of the `menus` bucket (three storage policies), and `admin_event_menu` / `admin_set_menu` read and set a dinner's menu. Only adds things. |
 | `migrations/031_show_votes.sql` | Step 31: `admin_dinner_votes(dinner)` for the "Show votes" button (each vote number and its scores, admins of the club only). One function; nothing changed or deleted. |
 | `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
@@ -923,6 +934,17 @@ server (English and French, phone). To do: live, after running `025_partner_club
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
 
+#### Step 35: menus from the dashboard
+
+Ran: locally (11 database checks; 82 browser checks in English and French, phone and desktop). To do: live,
+after running `035_menu_upload.sql`.
+
+- [ ] Dashboard > Menu > **Upload menu** with a PDF: "A menu is uploaded."; **View menu** shows it in a pop-up.
+- [ ] **Replace menu** with a photo, then **Remove**: Storage → menus no longer holds the old files.
+- [ ] Members' map as a member: **View menu** opens the pop-up (no new tab); no dashboard icon.
+- [ ] As an admin: the gold icon on a dinner card opens its dashboard.
+- [ ] On a laptop, Dinners: a pin opens its card in the right-hand panel; X, Escape or a tap on the map closes it.
+
 #### Step 32: dinner dashboard
 
 Ran: locally (61 database checks after the step 28–31 checks; 101 browser checks in English and French,
@@ -1029,7 +1051,7 @@ Ran: the functions on a local copy with both clubs' dinners, and the pages in Ch
 (desktop, 375 px and 320 px phones, French). To do: live, after running `012_events_map.sql`.
 
 - [ ] **Events shows the club's dinners, coloured like the dinner map; Recos brings the recos back, same view.**
-- [ ] **A pin's popup lists every dinner at that restaurant; Menu opens the menu.**
+- [ ] **A pin's card (right-hand panel on a laptop) lists every dinner at that restaurant; View menu opens the menu in a pop-up.**
 - [ ] **A member of both clubs switches club in the top bar: the Events pins, legend and the home panel follow.**
 - [ ] **A member of one club sees no switch.**
 
