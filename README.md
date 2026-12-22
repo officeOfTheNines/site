@@ -442,6 +442,13 @@ on each card in Manage dinners (which stays the list of all dinners).
   at most 1600 px, JPEG); non-images and files over 15 MB are refused, with a line per file. Up to 30 per
   dinner. A caption each (200 characters, saved when you leave the field), up / down to reorder (the first is
   the cover), Delete with a confirmation (removes the row and the file).
+- **Brigadiers** (step 36) add photos to **their own dinner** only, from the day of the dinner: **Add photos**
+  on that dinner's card on the members' map opens the same photo list in a dialog (`NinesDinnerPhotos.manage`).
+  They can add, caption and reorder, and delete only the photos they added. Admins see **Add photos** on every
+  dinner card up to today, and delete any photo. Database: `i_am_dinner_brigadier`, `dinner_photo_rights`,
+  `my_brigadier_dinners`; the add / change / delete functions accept "admin or brigadier of this dinner"; two
+  storage rules let a brigadier upload to their dinner's folder and remove a file there once it is no longer
+  listed (`dinner_photo_listed`).
 - **Members** see a row of thumbnails at the bottom of the dinner card on the map (from the Dinners page too:
   it opens the same card). Tap for full screen, with arrows or a swipe, and the caption. No photos: nothing.
 - **Storage**: private bucket `dinner-photos`, files at `<club slug>/<dinner id>/<id>.jpg`. The storage rules
@@ -638,6 +645,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 | `migrations/033_wons_brigadiers_vote.sql` | Step 33: The WONs' brigadiers vote on their own dinner (`clubs.brigadiers_vote = true` for `wons`). Setting only. |
 | `migrations/034_rating_names.sql` | Step 34: `clubs.rating_labels` lets a club rename Plate / Bottles / Atmosphere (e.g. `{"wine": "Drinks"}`); `dinner_criteria` uses it, and the map and Seasons pages read it. Scores stay in `club_events`. Sets Drinks for The WONs. |
 | `migrations/035_menu_upload.sql` | Step 35: club admins add, replace and remove files in their club's folder of the `menus` bucket (three storage policies), and `admin_event_menu` / `admin_set_menu` read and set a dinner's menu. Only adds things. |
+| `migrations/036_brigadier_photos.sql` | Step 36: a dinner's brigadiers add, caption and reorder its photos, and delete the ones they added (two storage rules, `dinner_photo_rights`, `my_brigadier_dinners`; the step 30 photo functions now accept "admin or brigadier of this dinner"). Only adds or widens; nothing deleted. |
 | `migrations/031_show_votes.sql` | Step 31: `admin_dinner_votes(dinner)` for the "Show votes" button (each vote number and its scores, admins of the club only). One function; nothing changed or deleted. |
 | `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
@@ -933,6 +941,15 @@ server (English and French, phone). To do: live, after running `025_partner_club
 - [ ] **Defaults**: set "Default for my recos" to Only me in My profile; the slider starts on Only me. Back
   to "My club's default": it starts on Partners.
 - [ ] **Members filter**: tick a club, its members tick; untick one member, the club box shows mixed.
+
+#### Step 36: brigadiers add photos
+
+Ran: locally (22 database checks; 35 browser checks for a brigadier, an admin and a member, English and
+French, laptop and phone). To do: live, after running `036_brigadier_photos.sql`.
+
+- [ ] As a brigadier of a past dinner: its card on the members' map shows **Add photos**; other dinners don't.
+- [ ] Add a photo, caption it, delete it. An admin's photo has no Delete for you.
+- [ ] As a member who is not a brigadier: no **Add photos** anywhere.
 
 #### Step 35: menus from the dashboard
 

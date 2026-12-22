@@ -608,6 +608,8 @@
     'Waiting…': 'En attente…',
     'Uploading…': 'Envoi…',
     'Added': 'Ajoutée',
+    'Could not save the photo.': 'Impossible d’enregistrer la photo.',
+    'Could not delete the photo.': 'Impossible de supprimer la photo.',
     'Not added:': 'Non ajoutée :',
     'Not added: a dinner can have up to 30 photos.': 'Non ajoutée : un dîner peut avoir 30 photos au plus.',
     '1 photo added.': '1 photo ajoutée.',

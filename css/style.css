@@ -1928,3 +1928,9 @@ main:has(.dash) { max-width: 1200px; }
   body.recos-page.has-card-side .leaflet-right { right: 400px; }
   body.recos-page.has-card-side .recos-bar { right: calc(408px + env(safe-area-inset-right)); }
 }
+
+/* "Add photos" on a dinner card and its manager (js/dinner-photos.js, step 36) */
+.dc-add-photos { margin-top: 10px; }
+.photo-manager { width: min(640px, calc(100vw - 24px)); max-height: min(92vh, 1000px); overflow-y: auto; }
+.photo-manager .dialog-close { position: absolute; top: 10px; right: 10px; }
+.photo-manager h2 { margin-top: 0; padding-right: 40px; }

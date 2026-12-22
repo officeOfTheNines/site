@@ -155,8 +155,122 @@
     return box;
   }
 
+  // ---- "Add photos" from a dinner card (step 36): the dinner's brigadiers and the club's admins ----
+  //   manage({ eventId, clubSlug, title, onDone })
+  // Add (several at once), caption, reorder; Delete only where dinner_photo_rights allows it (admins: every
+  // photo; brigadiers: the ones they added). The database checks every step again.
+  var T = function (s) { return window.NinesI18n ? window.NinesI18n.translate(s) : s; };
+  var MAX = 30;
+  function manage(opts) {
+    var st = { photos: [], urls: {}, rights: { mine: [] }, changed: false };
+    var status = el('p', { className: 'muted small dpm-status', 'aria-live': 'polite' });
+    var input = el('input', { type: 'file', id: 'dpm-input', accept: 'image/*', multiple: true, className: 'visually-hidden' });
+    var count = el('span', { className: 'muted small', 'data-no-i18n': true });
+    var uploads = el('ul', { className: 'photos-uploads', 'aria-live': 'polite' });
+    var listNode = el('ul', { className: 'photos-list', 'aria-label': 'Photos' });
+    var empty = el('p', { className: 'muted', text: 'No photos yet.', hidden: true });
+    var close = el('button', { type: 'button', className: 'icon-button dialog-close', id: 'dpm-close', 'aria-label': 'Close', title: 'Close' });
+    close.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    var dialog = el('dialog', { className: 'dialog photo-manager', id: 'photo-manager', 'aria-labelledby': 'dpm-title' }, [
+      close,
+      el('h2', { id: 'dpm-title', text: 'Photos' }),
+      el('p', { className: 'muted', 'data-no-i18n': true, text: opts.title || '' }),
+      el('p', { className: 'muted small', text: 'Only members of this club see these photos. Each picture is made smaller and its camera and location details are removed before it is sent. Up to 30 photos; the first one is the cover.' }),
+      el('div', { className: 'photos-add' }, [el('label', { className: 'button', for: 'dpm-input', text: 'Add photos' }), input, count]),
+      status, uploads, listNode, empty
+    ]);
+    function say(text, isError) { status.textContent = text ? T(text) : ''; status.className = 'small dpm-status ' + (isError ? 'message error' : 'muted'); }
+    function canDelete(p) { return !!st.rights.is_admin || (st.rights.mine || []).indexOf(p.id) !== -1; }
+    async function load() {
+      try {
+        var r = await N.client.rpc('dinner_photo_rights', { p_event: opts.eventId });
+        if (r.error) throw r.error;
+        st.rights = r.data || { mine: [] };
+        st.photos = await list(opts.eventId);
+        var missing = st.photos.map(function (p) { return p.path; }).filter(function (p) { return !st.urls[p]; });
+        Object.assign(st.urls, await signedUrls(missing));
+      } catch (e) { say(T('Could not load the photos.') + ' ' + T(N.friendlyError(e)), true); return; }
+      render();
+    }
+    function render() {
+      var n = st.photos.length;
+      count.textContent = n + ' / ' + MAX;
+      empty.hidden = n > 0;
+      input.disabled = n >= MAX || !st.rights.can_add;
+      listNode.replaceChildren.apply(listNode, st.photos.map(function (p, i) {
+        var caption = el('input', { type: 'text', maxlength: '200', placeholder: 'Caption (optional)', value: p.caption || '', 'aria-label': 'Caption of photo ' + (i + 1) });
+        caption.addEventListener('change', function () { save(p, { p_caption: caption.value }); });
+        var up = el('button', { type: 'button', className: 'button secondary small', 'aria-label': 'Move photo ' + (i + 1) + ' up', text: '↑' });
+        var down = el('button', { type: 'button', className: 'button secondary small', 'aria-label': 'Move photo ' + (i + 1) + ' down', text: '↓' });
+        up.disabled = i === 0; down.disabled = i === n - 1;
+        up.addEventListener('click', function () { save(p, { p_position: i - 1 }); });
+        down.addEventListener('click', function () { save(p, { p_position: i + 1 }); });
+        var del = canDelete(p) ? el('button', { type: 'button', className: 'button link danger-link', text: 'Delete' }) : null;
+        if (del) del.addEventListener('click', function () { remove(p); });
+        var thumb = el('button', { type: 'button', className: 'photo-thumb', 'aria-label': 'View photo ' + (i + 1) }, [el('img', { src: st.urls[p.path] || '', alt: '' })]);
+        thumb.addEventListener('click', function () { viewer(st.photos, st.urls, i); });
+        return el('li', { className: 'photo-item' }, [thumb, el('div', { className: 'photo-item-body' }, [
+          i === 0 ? el('span', { className: 'status-badge status-open', text: 'Cover' }) : null,
+          caption, el('div', { className: 'row-actions' }, [up, down, del])])]);
+      }));
+    }
+    async function save(p, change) {
+      var r = await N.client.rpc('admin_update_dinner_photo', Object.assign({ p_id: p.id, p_caption: null, p_position: null }, change));
+      if (r.error) { say(T('Could not save the photo.') + ' ' + T(N.friendlyError(r.error)), true); return; }
+      st.changed = true;
+      say(change.p_caption !== undefined ? 'Caption saved.' : 'Order saved.');
+      await load();
+    }
+    async function remove(p) {
+      if (!window.confirm(T('Delete this photo? It is removed for every member.'))) return;
+      var r = await N.client.rpc('admin_delete_dinner_photo', { p_id: p.id });
+      if (r.error) { say(T('Could not delete the photo.') + ' ' + T(N.friendlyError(r.error)), true); return; }
+      try { await removeFile(r.data); } catch (e) { /* the row is gone; the file is unreachable without it */ }
+      st.changed = true;
+      say('Photo deleted.');
+      await load();
+    }
+    input.addEventListener('change', async function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      input.value = '';
+      if (!files.length) return;
+      say('');
+      var room = MAX - st.photos.length, added = 0;
+      var lines = files.map(function (f, i) {
+        var state = el('span', { className: 'upload-state muted', text: i < room ? 'Waiting…' : 'Not added: a dinner can have up to 30 photos.' });
+        var li = el('li', { className: 'upload-line' + (i < room ? '' : ' is-error') }, [el('span', { className: 'upload-name', 'data-no-i18n': true, text: f.name }), state]);
+        uploads.appendChild(li);
+        return { file: f, li: li, state: state, ok: i < room };
+      });
+      for (var i = 0; i < lines.length; i++) {
+        var L = lines[i];
+        if (!L.ok) continue;
+        L.state.textContent = T('Uploading…');
+        try {
+          await upload(L.file, opts.clubSlug, opts.eventId, null);
+          added++; L.li.classList.add('is-done'); L.state.textContent = T('Added');
+        } catch (error) {
+          L.li.classList.add('is-error'); L.state.textContent = T('Not added:') + ' ' + T(N.friendlyError(error));
+        }
+      }
+      if (added) { st.changed = true; say(added === 1 ? '1 photo added.' : added + ' photos added.'); }
+      await load();
+      setTimeout(function () { uploads.querySelectorAll('.is-done').forEach(function (li) { li.remove(); }); }, 4000);
+    });
+    close.addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('close', function () {
+      dialog.remove();
+      if (st.changed) delete cache[opts.eventId];   // the card's thumbnails load again
+      if (opts.onDone) opts.onDone(st.changed);
+    });
+    document.body.appendChild(dialog);
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    load();
+    return dialog;
+  }
+
   window.NinesDinnerPhotos = {
     BUCKET: BUCKET, upload: upload, removeFile: removeFile, list: list, signedUrls: signedUrls,
-    strip: strip, viewer: viewer, photoBlob: photoBlob
+    strip: strip, viewer: viewer, photoBlob: photoBlob, manage: manage
   };
 })();
