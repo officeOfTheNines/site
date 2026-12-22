@@ -128,10 +128,12 @@
     return dialog;
   }
 
-  // ---- The row of thumbnails for a dinner card. Empty (and hidden) when there are no photos. ----
+  // ---- The row of thumbnails for a dinner card. Empty (and hidden) when there are no photos, unless an
+  // "add" tile is given (brigadiers and admins, step 36): it ends the row, or stands alone. ----
   var cache = {};   // event id -> { photos, urls, at }
-  function strip(eventId, onShown) {
+  function strip(eventId, onShown, addTile) {
     var box = el('div', { className: 'dc-photos', hidden: true });
+    if (addTile) { box.replaceChildren(el('div', { className: 'dc-photo-row' }, [addTile])); box.hidden = false; }
     function fill(c) {
       if (!c.photos.length) return;
       var row = el('div', { className: 'dc-photo-row' });
@@ -141,6 +143,7 @@
         b.addEventListener('click', function () { viewer(c.photos, c.urls, i); });
         row.appendChild(b);
       });
+      if (addTile) row.appendChild(addTile);
       box.replaceChildren(row);
       box.hidden = false;
       if (onShown) onShown();
