@@ -113,6 +113,7 @@
   var dinnerVenues = [];         // [{ id, name, address, lat, lng, scale, dinners: [newest first] }]
   var dinnerMarkers = {};        // venue id -> marker
   var dinnerClubId = null;       // whose dinners are loaded
+  var photoDinners = {};         // event id -> true: the card gets "Add photos" (brigadiers of it, admins)
   var scoreMode = 'overall';     // overall | food | wine | atmosphere
 
   // Reco scores and pins (migration 021, js/reco-pins.js). Scores are computed by the database on each
@@ -1510,6 +1511,15 @@
     dinnerVenues.sort(function (a, b) { return collator.compare(a.name, b.name); });
     dinnerClubId = club;
     dinnerNames = await S.ratingNames(client, club);
+    // dinners whose card gets "Add photos": admins, every dinner up to today; brigadiers, their own
+    photoDinners = {};
+    if (dinnerAdmin()) {
+      var today = new Date().toISOString().slice(0, 10);
+      (result.data || []).forEach(function (d) { if (String(d.event_date) <= today) photoDinners[d.event_id] = true; });
+    } else {
+      var mine = await client.rpc('my_brigadier_dinners', { p_club: club });
+      (mine.data || []).forEach(function (id) { photoDinners[typeof id === 'string' ? id : id.my_brigadier_dinners] = true; });
+    }
     buildScoreButtons();
     drawDinners();
   }
@@ -1715,6 +1725,16 @@
     if (!d.menu_url && first) card.appendChild(el('p', { className: 'dc-no-menu', text: 'Menu not yet available' }));
     // the dinner's photos (js/dinner-photos.js): members of its club only; nothing when there are none
     if (window.NinesDinnerPhotos) card.appendChild(window.NinesDinnerPhotos.strip(d.event_id, refitPopup));
+    // "Add photos": the dinner's brigadiers and the club's admins, from the day of the dinner (step 36)
+    if (window.NinesDinnerPhotos && photoDinners[d.event_id]) {
+      var addPhotos = el('button', { type: 'button', className: 'button secondary small dc-add-photos', text: 'Add photos' });
+      addPhotos.addEventListener('click', function () {
+        var slug = ((myAccessClubs || []).find(function (x) { return x.club_id === dinnerClubId; }) || {}).slug;
+        window.NinesDinnerPhotos.manage({ eventId: d.event_id, clubSlug: slug, title: eyebrowOf(d) + ' · ' + v.name,
+          onDone: function (changed) { if (changed) rerenderCard(); } });
+      });
+      card.appendChild(addPhotos);
+    }
     return card;
   }
 
