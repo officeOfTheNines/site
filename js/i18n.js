@@ -634,6 +634,8 @@
     'Final ratings': 'Notes finales',
     'Dashboard': 'Tableau de bord',
     'Open in a new tab': 'Ouvrir dans un nouvel onglet',
+    'Zoom in': 'Zoomer',
+    'Zoom out': 'Dézoomer',
     'Upload menu': 'Ajouter le menu',
     'Replace menu': 'Remplacer le menu',
     'No menu yet.': 'Pas encore de menu.',

@@ -282,7 +282,10 @@ recos, but a Wons member never sees a Ronds one (nor its supports, score contrib
   admins can open them, through links that expire. Club admins upload, replace and remove a dinner's menu on
   its dashboard (step 35); the office can still use the Supabase dashboard (**Storage → menus**) or a script.
   On the members' map, **View menu** opens the menu in a pop-up over the map (`js/menu-viewer.js`: a PDF in a
-  frame, a photo as an image, a Google Drive link in Drive's preview, with **Open in a new tab**).
+  frame, a photo as an image, a Google Drive link in Drive's preview, with **Open in a new tab**). On phones
+  (a frame there shows a PDF at its printed size, with no zoom) the pop-up fills the screen and each page is
+  drawn at the screen's width by pdf.js (`js/vendor/pdfjs`, Mozilla, Apache 2.0, served from this site);
+  pinch, double-tap and − / + zoom from 1x to 4x, one finger scrolls. A Drive link opens in a new tab there.
 - The dinners and venues from both dinner maps' Google Sheets were loaded once with a private SQL file (it
   holds members' names, so it is not in this repo).
 - Importing a sheet row: find the venue with the same rules as Recos duplicates (same map id, or within
@@ -443,7 +446,7 @@ on each card in Manage dinners (which stays the list of all dinners).
   dinner. A caption each (200 characters, saved when you leave the field), up / down to reorder (the first is
   the cover), Delete with a confirmation (removes the row and the file).
 - **Brigadiers** (step 36) add photos to **their own dinner** only, from the day of the dinner: **Add photos**
-  (a gold square with a plus at the end of the photo row) on that dinner's card on the members' map opens the same photo list in a dialog (`NinesDinnerPhotos.manage`).
+  (a see-through square with a gold outline and a gold plus, at the end of the photo row) on that dinner's card on the members' map opens the same photo list in a dialog (`NinesDinnerPhotos.manage`).
   They can add, caption and reorder, and delete only the photos they added. Admins see **Add photos** on every
   dinner card up to today, and delete any photo. Database: `i_am_dinner_brigadier`, `dinner_photo_rights`,
   `my_brigadier_dinners`; the add / change / delete functions accept "admin or brigadier of this dinner"; two
@@ -947,9 +950,9 @@ server (English and French, phone). To do: live, after running `025_partner_club
 Ran: locally (22 database checks; 35 browser checks for a brigadier, an admin and a member, English and
 French, laptop and phone). To do: live, after running `036_brigadier_photos.sql`.
 
-- [ ] As a brigadier of a past dinner: its card on the members' map shows a gold + square after the photos; other dinners don't.
+- [ ] As a brigadier of a past dinner: its card on the members' map shows a gold-outlined + square after the photos; other dinners don't.
 - [ ] Add a photo, caption it, delete it. An admin's photo has no Delete for you.
-- [ ] As a member who is not a brigadier: no gold + square anywhere.
+- [ ] As a member who is not a brigadier: no + square anywhere.
 
 #### Step 35: menus from the dashboard
 

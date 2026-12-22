@@ -1725,7 +1725,7 @@
     if (!d.menu_url && first) card.appendChild(el('p', { className: 'dc-no-menu', text: 'Menu not yet available' }));
     // the dinner's photos (js/dinner-photos.js): members of its club only; nothing when there are none
     // the photos; for the dinner's brigadiers and the club's admins (from the day of the dinner, step 36),
-    // a gold square with a plus at the end of the row adds photos
+    // a see-through square with a gold outline and a gold plus, at the end of the row, adds photos
     if (window.NinesDinnerPhotos) {
       var addTile = null;
       if (photoDinners[d.event_id]) {
