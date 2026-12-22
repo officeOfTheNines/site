@@ -1931,8 +1931,8 @@ main:has(.dash) { max-width: 1200px; }
 
 /* "Add photos" on a dinner card and its manager (js/dinner-photos.js, step 36) */
 .dc-photo.dc-photo-add { display: inline-flex; align-items: center; justify-content: center;
-  background: var(--gold); border-color: var(--gold); color: var(--page); }
-.dc-photo.dc-photo-add:hover { filter: brightness(1.08); }
+  background: var(--page); border: 1.5px solid var(--gold); color: var(--gold); }   /* green, gold outline, gold + */
+.dc-photo.dc-photo-add:hover { background: rgba(217, 180, 95, 0.12); }
 .photo-manager { width: min(640px, calc(100vw - 24px)); max-height: min(92vh, 1000px); overflow-y: auto; }
 .photo-manager .dialog-close { position: absolute; top: 10px; right: 10px; }
 .photo-manager h2 { margin-top: 0; padding-right: 40px; }
