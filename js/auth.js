@@ -12,7 +12,7 @@
     return;
   }
 
-  // Site root, worked out from where this script lives (works on site.thenines.club
+  // Site root, worked out from where this script lives (works on www.thenines.club
   // and on officeofthenines.github.io/site/).
   var scriptSrc = document.currentScript && document.currentScript.src;
   var siteRoot = new URL('../', scriptSrc || window.location.href);
@@ -258,7 +258,7 @@
   }
 
   // Where the club picker goes for a club: the same page in that club's own copy of the site
-  // (clubs.site_url, for example https://site.thenines.club/lesronds/), so its language and logo
+  // (clubs.site_url, for example https://www.thenines.club/lesronds/), so its language and logo
   // follow. Without a site address, this page with ?club=<id>.
   function clubPageUrl(target) {
     var here = window.location.pathname;

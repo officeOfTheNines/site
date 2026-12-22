@@ -2,7 +2,8 @@
 
 The website for **The Nines**, a private dining club in London (about 25 members).
 
-- Public home page: <https://site.thenines.club>
+- Public home page: <https://www.thenines.club> (site.thenines.club forwards there; the old Google Site is at
+  old.thenines.club)
 - Map (separate project, not in this repo): <https://map.thenines.club>
 
 The site is plain HTML, CSS and JavaScript with no build step, served by GitHub Pages.
@@ -50,7 +51,7 @@ database password anywhere in this repo.
 | `css/style.css` | Dark green and brass styles. |
 | `supabase/schema.sql` | The complete current schema for a new project (all clubs): tables, security rules, functions, the headshots storage bucket, the clubs and the first admins. |
 | `supabase/migrations/` | One file per step, to upgrade a project that is already running. |
-| `CNAME` | Custom domain `site.thenines.club` for GitHub Pages. |
+| `CNAME` | Custom domain `www.thenines.club` for GitHub Pages. |
 
 ### How access works
 
@@ -66,8 +67,8 @@ database password anywhere in this repo.
 
 ### Clubs, access, profiles and cards (step 5)
 
-One Supabase project serves several clubs: **The Nines** (club 1, site.thenines.club, English) and
-**Dîner des Ronds** (club 2, site.thenines.club/lesronds/, French). Each copy of the site knows its own
+One Supabase project serves several clubs: **The Nines** (club 1, www.thenines.club, English) and
+**Dîner des Ronds** (club 2, www.thenines.club/lesronds/, French). Each copy of the site knows its own
 club from `js/club.js`. One person has one login and one shared profile, and can belong to several
 clubs. All clubs share one web address, so one sign-in covers them all.
 
@@ -82,8 +83,8 @@ clubs. All clubs share one web address, so one sign-in covers them all.
 - **Name, tagline, footer and map** on the pages come from the club's `club.js`. The `clubs` table holds
   the same names and addresses for the club pickers and the Map menu (`site_url`, `map_url`).
 - **Club picker:** choosing another club opens the same page in that club's folder, in its language.
-- **Short address:** lesronds.thenines.club forwards to site.thenines.club/lesronds/ (Squarespace →
-  Domains → thenines.club → forwarding). The address bar then shows site.thenines.club/lesronds/.
+- **Short address:** lesronds.thenines.club forwards to www.thenines.club/lesronds/ (Squarespace →
+  Domains → thenines.club → forwarding). The address bar then shows www.thenines.club/lesronds/.
 - **Adding a club later:** add its row to the `clubs` table (SQL), a folder `clubs/<slug>/` with its
   `club.js` (copy `clubs/lesronds/club.js`) and logo, then merge.
 - **Placeholder logo:** Dîner des Ronds uses a plain white circle until its logo arrives; replace the three
@@ -569,7 +570,7 @@ Either way, the member confirms the spot by dragging the pin on a small map.
 **Adding Google Places later (not done now).** What would change:
 
 1. Get a Google Maps Platform API key with the Places API enabled, restricted by HTTP referrer to
-   `site.thenines.club`, with a monthly spending cap. A browser key is public, so the restrictions are what
+   `www.thenines.club`, with a monthly spending cap. A browser key is public, so the restrictions are what
    protect it.
 2. Replace the body of `searchPlaces()` in `js/places-search.js` with a Places Autocomplete call (Place
    Autocomplete then Place Details, with session tokens so each search is billed once). The rest of the site
@@ -652,6 +653,7 @@ It runs as one transaction and is safe to run again. It creates the two clubs, t
 | `migrations/034_rating_names.sql` | Step 34: `clubs.rating_labels` lets a club rename Plate / Bottles / Atmosphere (e.g. `{"wine": "Drinks"}`); `dinner_criteria` uses it, and the map and Seasons pages read it. Scores stay in `club_events`. Sets Drinks for The WONs. |
 | `migrations/035_menu_upload.sql` | Step 35: club admins add, replace and remove files in their club's folder of the `menus` bucket (three storage policies), and `admin_event_menu` / `admin_set_menu` read and set a dinner's menu. Only adds things. |
 | `migrations/036_brigadier_photos.sql` | Step 36: a dinner's brigadiers add, caption and reorder its photos, and delete the ones they added (two storage rules, `dinner_photo_rights`, `my_brigadier_dinners`; the step 30 photo functions now accept "admin or brigadier of this dinner"). Only adds or widens; nothing deleted. |
+| `migrations/037_www_address.sql` | Step 37: each club's stored address moves from site.thenines.club to www.thenines.club. Run right after the site moves. |
 | `migrations/031_show_votes.sql` | Step 31: `admin_dinner_votes(dinner)` for the "Show votes" button (each vote number and its scores, admins of the club only). One function; nothing changed or deleted. |
 | `migrations/030_dinner_photos.sql` | Step 30: dinner photos. Private bucket `dinner-photos` with its storage rules, table `club_event_photos`, functions `dinner_photo_club`, `dinner_photos`, `admin_add_dinner_photo`, `admin_update_dinner_photo`, `admin_delete_dinner_photo`. Only adds things. |
 | `migrations/029_ratings_from_votes.sql` | Step 29: `admin_vote_averages(dinner)` for the "Load ratings from votes" button (averages of 3 votes or more, nothing saved). One function; nothing changed or deleted. |
@@ -678,8 +680,9 @@ new tables). Each one is safe to run twice. `schema.sql` always holds the comple
 
 These were set up already. Check them again if login links go to the wrong place:
 
-- **Authentication → URL Configuration**: Site URL `https://site.thenines.club`. Redirect URLs include
-  `https://site.thenines.club/**` and `https://officeofthenines.github.io/site/**`.
+- **Authentication → URL Configuration**: Site URL `https://www.thenines.club`. Redirect URLs include
+  `https://www.thenines.club/**` and `https://officeofthenines.github.io/site/**` (and, during the move,
+  `https://site.thenines.club/**`).
 - **Authentication → Sign In / Providers**: Email (with "Confirm email" on) and Google enabled.
 - **Emails (important):** Supabase's built-in email sender is only for testing. It sends very few emails per
   hour and may only deliver to members of the Supabase team. Before inviting members, set up your own email
@@ -687,11 +690,31 @@ These were set up already. Check them again if login links go to the wrong place
   Workspace). Otherwise confirmation, password reset and sign-in emails will not arrive. Google sign-in
   needs no email, so it works either way.
 
+### Moving the site to www.thenines.club (step 37)
+
+In this order. Until step 4, the live site stays on site.thenines.club and nothing changes for members.
+
+1. **Supabase**, Authentication → URL Configuration: Site URL `https://www.thenines.club`; add
+   `https://www.thenines.club/**` to the Redirect URLs (keep the site.thenines.club one for now).
+2. **Google Sites** (the old site): Settings → Custom domains: remove www.thenines.club. To keep it, add
+   old.thenines.club instead (Google gives a CNAME to `ghs.googlehosted.com`, added at Squarespace).
+3. **Squarespace**, Domains → thenines.club → DNS: the `www` record becomes a CNAME to
+   `officeofthenines.github.io` (replacing Google's `ghs.googlehosted.com`).
+4. **Merge** the pull request that sets `CNAME` to www.thenines.club. GitHub → Settings → Pages shows the
+   domain; tick **Enforce HTTPS** once the certificate is ready (up to an hour). From here site.thenines.club
+   no longer answers until step 6.
+5. **Run** `migrations/037_www_address.sql`.
+6. **Squarespace** forwarding: site.thenines.club → `https://www.thenines.club`; lesronds.thenines.club →
+   `https://www.thenines.club/lesronds/`; thenines.club → `https://www.thenines.club` (if not already).
+7. The public dinner map's **Member area** link (repo `map`) points to www.thenines.club/members/.
+
+Members sign in once more (a login is kept per address).
+
 ### 3. Publishing (GitHub Pages)
 
 The site is built and published by GitHub on every merge to `main` (`.github/workflows/publish.yml`), so
 each club's folder is created automatically. One-off setting: in the GitHub repo, **Settings → Pages →
-Build and deployment → Source: GitHub Actions**. The custom domain stays `site.thenines.club` (DNS `CNAME`
+Build and deployment → Source: GitHub Actions**. The custom domain is `www.thenines.club` (DNS `CNAME`
 record for `site` pointing to `officeofthenines.github.io`, **Enforce HTTPS** ticked). Each publish shows
 in the **Actions** tab; **Run workflow** there republishes without a code change.
 
@@ -702,7 +725,7 @@ are in the repo root, copied from the map site so both sites share the same logo
 
 ## Adding members
 
-Everything on the admin page applies to **this site's club** (The Nines on site.thenines.club).
+Everything on the admin page applies to **this site's club** (The Nines on www.thenines.club).
 
 1. Sign in as an admin of the club (or a super admin) and open **Admin** (or go to `members/admin.html`).
 2. Under **Add a member**, type their email and display name, choose **Member** or **Admin**, tick or untick
@@ -881,13 +904,13 @@ Chromium with a fake Supabase server. Neither replaces a test against the real p
 
 #### Dîner des Ronds site (French)
 
-- [ ] **site.thenines.club/lesronds/ shows Dîner des Ronds in French (home, login, member pages, admin,
+- [ ] **www.thenines.club/lesronds/ shows Dîner des Ronds in French (home, login, member pages, admin,
   messages), with its placeholder logo and map; The Nines at the root is unchanged.** Ran: on the built
   site in Chromium (all earlier checks still pass at the root; a scan of the visible French pages found no
   English wording left). To do: live, after switching Pages to GitHub Actions.
 - [ ] **The club picker opens the same page in the other club's folder, in its language, signed in.**
   Ran: in Chromium. To do: live.
-- [ ] **lesronds.thenines.club forwards to site.thenines.club/lesronds/.** To do: after the Squarespace
+- [ ] **lesronds.thenines.club forwards to www.thenines.club/lesronds/.** To do: after the Squarespace
   forwarding is set up.
 
 #### Step 7: Recos
@@ -1205,7 +1228,7 @@ where grantee = 'anon' and routine_schema = 'public';         -- expect no rows
 - **Fresh files after each deploy:** the build adds `?v=<commit>` to every local stylesheet and script
   address in the pages (`scripts/build-site.sh`), so browsers and phones never mix a new page with an
   old cached `style.css` or script.
-- Paths are relative, so the site works both at `site.thenines.club` and at
+- Paths are relative, so the site works both at `www.thenines.club` and at
   `officeofthenines.github.io/site/`.
 - Text from the database is always inserted with `textContent`, never `innerHTML`.
 - `.gitignore` blocks spreadsheets, CSV files, `import*.sql` files and a `private/` folder, so member lists
