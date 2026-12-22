@@ -8,6 +8,9 @@ The website for **The Nines**, a private dining club in London (about 25 members
 The site is plain HTML, CSS and JavaScript with no build step, served by GitHub Pages.
 Login and private data live in Supabase.
 
+**What the site does, in plain words:** [FEATURES.md](FEATURES.md), for sharing (for example with Claude, to
+write to members). Update it in the same change whenever what members or admins can do changes.
+
 **This repository is public. Never commit secrets.** The only Supabase values that belong here are the
 project URL and the publishable (anon) key in `js/config.js`. Never add any other Supabase key or a
 database password anywhere in this repo.
