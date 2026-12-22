@@ -524,6 +524,7 @@
   // first, each with its attendee count (past_dinner_attendees: members of that club only) and a link
   // to the dinner in the Dinners view. Nothing at all for clubs the member is not in.
   var memberClubs = [];          // [{ club_id, name }] where the member has a role
+  var myAccessClubs = [];        // access.clubs as given (role per club), for the admin icon on dinner cards
   var venueDinnersPromise = null;
   function venueDinners() {
     if (venueDinnersPromise) return venueDinnersPromise;
@@ -1542,17 +1543,23 @@
     return true;
   }
 
-  async function openMenu(url) {
-    if (/^https:\/\//.test(url)) { window.open(url, '_blank', 'noopener'); return; }
-    var tab = window.open('', '_blank');   // opened now, so the browser does not block it
-    var result = await client.storage.from('menus').createSignedUrl(url.replace(/^menus\//, ''), 300);
-    if (result.error || !result.data || !result.data.signedUrl) {
-      if (tab) tab.close();
-      showError('Could not open the menu. ' + N.friendlyError(result.error));
-      return;
-    }
-    if (tab) { tab.opener = null; tab.location = result.data.signedUrl; }
-    else window.location.assign(result.data.signedUrl);
+  // the menu in a pop-up over the map (js/menu-viewer.js), as on the public dinner maps
+  function T(x) { return window.NinesI18n ? window.NinesI18n.translate(x) : x; }
+  function openMenu(url, venueName) {
+    if (window.NinesMenuViewer) window.NinesMenuViewer.open(url, (venueName ? venueName + ' · ' : '') + T('Menu'));
+  }
+
+  // admins of the dinners' club: a small icon on each dinner card opens its dashboard
+  function dinnerAdmin() {
+    var c = (myAccessClubs || []).find(function (x) { return x.club_id === dinnerClubId; });
+    return !!(c && c.role === 'admin');
+  }
+  var OPEN_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+  function dashLink(d) {
+    var a = el('a', { className: 'dc-admin', href: 'dinner-admin.html?club=' + encodeURIComponent(dinnerClubId) + '&dinner=' + encodeURIComponent(d.event_id),
+                      title: T('Dinner dashboard'), 'aria-label': T('Dinner dashboard') });   // inside the season line, which i18n skips
+    a.innerHTML = OPEN_ICON;
+    return a;
   }
 
   // ---- The dinner card, as on the dinner maps (season · month · number, name, address, brigadiers,
@@ -1598,7 +1605,9 @@
   function dinnerCard(d, v, first) {
     var go = null;
     var card = el('section', { className: 'dinner-card' + (first ? '' : ' dinner-card-earlier') });
-    card.appendChild(el('p', { className: 'dc-eyebrow', 'data-no-i18n': true, text: eyebrowOf(d) }));
+    var eyebrow = el('p', { className: 'dc-eyebrow', 'data-no-i18n': true, text: eyebrowOf(d) });
+    if (dinnerAdmin()) { eyebrow.classList.add('has-admin'); eyebrow.appendChild(dashLink(d)); }
+    card.appendChild(eyebrow);
     // "Winner of Season 3 · Overall, Food": every category this dinner won, next to the venue name
     // (earlier dinners: under their season line)
     var wonIn = S.MODES.filter(function (m) { return (winnersByMode[m.key] || {})[d.event_id]; });
@@ -1650,7 +1659,7 @@
     var buttons = first && go ? el('div', { className: 'dc-actions' }, [go.directions]) : null;
     if (d.menu_url) {
       var menu = el('button', { type: 'button', className: 'dc-menu', text: 'View menu' });
-      menu.addEventListener('click', function () { openMenu(d.menu_url); });
+      menu.addEventListener('click', function () { openMenu(d.menu_url, v.name); });
       if (buttons) buttons.appendChild(menu); else card.appendChild(menu);
     }
     if (buttons) card.appendChild(buttons);
@@ -1795,6 +1804,7 @@
     if (!access) return;
     homeClub = N.pickClub(access, false);
     if (window.NinesMemberRecos) window.NinesMemberRecos.start(access);
+    myAccessClubs = access.clubs || [];
     memberClubs = (access.clubs || []).filter(function (c) { return c.role; }).map(function (c) { return { club_id: c.club_id, name: c.name }; });
     // the clubs this person can post as (default: this site's club)
     var postable = (access.clubs || []).filter(function (c) { return c.role; });

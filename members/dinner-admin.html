@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bfblobnjrhcacwoqszwh.supabase.co; connect-src https://bfblobnjrhcacwoqszwh.supabase.co wss://bfblobnjrhcacwoqszwh.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bfblobnjrhcacwoqszwh.supabase.co; connect-src https://bfblobnjrhcacwoqszwh.supabase.co wss://bfblobnjrhcacwoqszwh.supabase.co; frame-src https://drive.google.com https://bfblobnjrhcacwoqszwh.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
   <title>Dinner dashboard · The Nines</title>
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="../favicon.png">
@@ -177,6 +177,16 @@
               <h2 id="details-heading">Details</h2>
               <dl class="dash-details" id="details-list"></dl>
               <a class="button secondary" id="details-edit" href="dinners.html">Edit details</a>
+              <div class="dash-menu">
+                <h3 class="dash-sub" id="dash-menu-heading">Menu</h3>
+                <p class="muted small" id="dash-menu-state" aria-live="polite"></p>
+                <div class="row-actions">
+                  <button type="button" class="button secondary" id="dash-menu-view" hidden>View menu</button>
+                  <label class="button secondary file-button" id="dash-menu-upload"><span id="dash-menu-upload-text">Upload menu</span><input type="file" id="dash-menu-input" accept="application/pdf,image/jpeg,image/png,image/webp" class="visually-hidden"></label>
+                  <button type="button" class="button link" id="dash-menu-remove" hidden>Remove</button>
+                </div>
+                <p class="muted small">A PDF or a photo, up to 20 MB. Only members of the club can open it.</p>
+              </div>
             </section>
 
             <!-- Photos -->
@@ -246,6 +256,7 @@
   <script src="../js/auth.js"></script>
   <script src="../js/club-switch.js"></script>
   <script src="../js/dinner-photos.js"></script>
+  <script src="../js/menu-viewer.js"></script>
   <script src="../js/dinner-admin-core.js"></script>
   <script src="../js/dinner-admin.js"></script>
 </body>
