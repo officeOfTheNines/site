@@ -153,8 +153,8 @@ create index if not exists brigadier_group_members_profile_idx on public.brigadi
 -- ---------------------------------------------------------------------------
 
 insert into public.clubs (id, slug, name, site_url, map_url, rating_scale, map_center_lat, map_center_lng, map_default_zoom) values
-  (1, 'nines',    'The Nines',       'https://site.thenines.club/',          'https://map.thenines.club',   10, 51.5074, -0.1278, 12),
-  (2, 'lesronds', 'Dîner des Ronds', 'https://site.thenines.club/lesronds/', 'https://ronds.thenines.club', 20, 48.8566,  2.3522, 12)
+  (1, 'nines',    'The Nines',       'https://www.thenines.club/',           'https://map.thenines.club',   10, 51.5074, -0.1278, 12),
+  (2, 'lesronds', 'Dîner des Ronds', 'https://www.thenines.club/lesronds/', 'https://ronds.thenines.club', 20, 48.8566,  2.3522, 12)
 on conflict (id) do nothing;
 
 insert into public.super_admins (email, added_by) values ('jbsolanet@gmail.com', 'schema.sql')
@@ -6685,3 +6685,10 @@ grant execute on function public.dinner_photo_event(text)      to authenticated;
 grant execute on function public.dinner_photo_listed(text)     to authenticated;   -- used by the storage rules
 grant execute on function public.dinner_photo_rights(uuid)     to authenticated;
 grant execute on function public.my_brigadier_dinners(integer) to authenticated;
+
+-- ===========================================================================
+-- STEP 37: the site moves to www.thenines.club (see migrations/037_www_address.sql)
+-- ===========================================================================
+update public.clubs
+set site_url = replace(site_url, 'https://site.thenines.club/', 'https://www.thenines.club/')
+where site_url like 'https://site.thenines.club/%';

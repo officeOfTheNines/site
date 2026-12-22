@@ -5,10 +5,10 @@ database details (see README.md for those). Kept up to date with every change.
 
 ## The clubs
 
-- One site serves three private dining clubs. Each has its own copy of the pages, in its own language:
-  - **The Nines** (English): site.thenines.club
-  - **Dîner des Ronds** (French): site.thenines.club/lesronds/
-  - **The WONs** (English): site.thenines.club/wons/
+- One site, www.thenines.club, serves three private dining clubs (site.thenines.club forwards there). Each has its own copy of the pages, in its own language:
+  - **The Nines** (English): www.thenines.club
+  - **Dîner des Ronds** (French): www.thenines.club/lesronds/
+  - **The WONs** (English): www.thenines.club/wons/
 - One person has one login and one profile, and can belong to several clubs. Members of more than one
   club get a club switch in the top bar.
 - Clubs can be **partners**. Partner clubs share restaurant recommendations, and nothing else: no
@@ -136,7 +136,7 @@ One full-screen map with two views, switched at the bottom left.
 
 ## Not on the site (yet)
 
-- The public pages of www.thenines.club (that is still the old Google Site). Moving the members site to
-  www.thenines.club is planned.
+- Public pages beyond a simple home page (logo, one line, Member area). The old Google Site is at
+  old.thenines.club.
 - Sending emails to members: the site never sends emails. Admins copy addresses when needed.
 - Guests: only members are in the app.
