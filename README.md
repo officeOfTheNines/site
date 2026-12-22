@@ -443,7 +443,7 @@ on each card in Manage dinners (which stays the list of all dinners).
   dinner. A caption each (200 characters, saved when you leave the field), up / down to reorder (the first is
   the cover), Delete with a confirmation (removes the row and the file).
 - **Brigadiers** (step 36) add photos to **their own dinner** only, from the day of the dinner: **Add photos**
-  (a green square with a gold outline and a gold plus, at the end of the photo row) on that dinner's card on the members' map opens the same photo list in a dialog (`NinesDinnerPhotos.manage`).
+  (a see-through square with a gold outline and a gold plus, at the end of the photo row) on that dinner's card on the members' map opens the same photo list in a dialog (`NinesDinnerPhotos.manage`).
   They can add, caption and reorder, and delete only the photos they added. Admins see **Add photos** on every
   dinner card up to today, and delete any photo. Database: `i_am_dinner_brigadier`, `dinner_photo_rights`,
   `my_brigadier_dinners`; the add / change / delete functions accept "admin or brigadier of this dinner"; two
