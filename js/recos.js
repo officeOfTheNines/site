@@ -1724,16 +1724,20 @@
     if (buttons) card.appendChild(buttons);
     if (!d.menu_url && first) card.appendChild(el('p', { className: 'dc-no-menu', text: 'Menu not yet available' }));
     // the dinner's photos (js/dinner-photos.js): members of its club only; nothing when there are none
-    if (window.NinesDinnerPhotos) card.appendChild(window.NinesDinnerPhotos.strip(d.event_id, refitPopup));
-    // "Add photos": the dinner's brigadiers and the club's admins, from the day of the dinner (step 36)
-    if (window.NinesDinnerPhotos && photoDinners[d.event_id]) {
-      var addPhotos = el('button', { type: 'button', className: 'button secondary small dc-add-photos', text: 'Add photos' });
-      addPhotos.addEventListener('click', function () {
-        var slug = ((myAccessClubs || []).find(function (x) { return x.club_id === dinnerClubId; }) || {}).slug;
-        window.NinesDinnerPhotos.manage({ eventId: d.event_id, clubSlug: slug, title: eyebrowOf(d) + ' · ' + v.name,
-          onDone: function (changed) { if (changed) rerenderCard(); } });
-      });
-      card.appendChild(addPhotos);
+    // the photos; for the dinner's brigadiers and the club's admins (from the day of the dinner, step 36),
+    // a gold square with a plus at the end of the row adds photos
+    if (window.NinesDinnerPhotos) {
+      var addTile = null;
+      if (photoDinners[d.event_id]) {
+        addTile = el('button', { type: 'button', className: 'dc-photo dc-photo-add', 'aria-label': T('Add photos'), title: T('Add photos') });
+        addTile.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+        addTile.addEventListener('click', function () {
+          var slug = ((myAccessClubs || []).find(function (x) { return x.club_id === dinnerClubId; }) || {}).slug;
+          window.NinesDinnerPhotos.manage({ eventId: d.event_id, clubSlug: slug, title: eyebrowOf(d) + ' · ' + v.name,
+            onDone: function (changed) { if (changed) rerenderCard(); } });
+        });
+      }
+      card.appendChild(window.NinesDinnerPhotos.strip(d.event_id, refitPopup, addTile));
     }
     return card;
   }
