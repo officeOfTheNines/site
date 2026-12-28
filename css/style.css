@@ -1400,6 +1400,11 @@ body:has(.card-sheet.sheet-peek) .map-fab, body:has(.card-sheet.sheet-open) .map
   display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 600;
 }
 .home-face + .home-face { margin-left: -10px; }
+/* the member with the most recos (first, on the left) sits on top, then the second, then the third */
+.home-face { position: relative; }
+.home-face:nth-child(1) { z-index: 3; }
+.home-face:nth-child(2) { z-index: 2; }
+.home-face:nth-child(3) { z-index: 1; }
 .home-pick { display: flex; align-items: center; gap: 6px; }
 .home-pick:empty { display: none; }
 .home-medal { flex: none; width: 14px; height: 14px; border-radius: 50%; }
