@@ -51,7 +51,7 @@ database password anywhere in this repo.
 | `css/style.css` | Dark green and brass styles. |
 | `supabase/schema.sql` | The complete current schema for a new project (all clubs): tables, security rules, functions, the headshots storage bucket, the clubs and the first admins. |
 | `supabase/migrations/` | One file per step, to upgrade a project that is already running. |
-| `CNAME` | Custom domain `www.thenines.club` for GitHub Pages. |
+| `CNAME` | Custom domain `www.thenines.club` (a record only: the address itself is set in Settings → Pages). |
 
 ### How access works
 
@@ -700,13 +700,16 @@ In this order. Until step 4, the live site stays on site.thenines.club and nothi
    old.thenines.club instead (Google gives a CNAME to `ghs.googlehosted.com`, added at Squarespace).
 3. **Squarespace**, Domains → thenines.club → DNS: the `www` record becomes a CNAME to
    `officeofthenines.github.io` (replacing Google's `ghs.googlehosted.com`).
-4. **Merge** the pull request that sets `CNAME` to www.thenines.club. GitHub → Settings → Pages shows the
-   domain; tick **Enforce HTTPS** once the certificate is ready (up to an hour). From here site.thenines.club
-   no longer answers until step 6.
+4. **Merge** the pull request that sets `CNAME` to www.thenines.club, then in **GitHub → Settings → Pages →
+   Custom domain** type `www.thenines.club` and **Save**: with GitHub Actions publishing, that setting (not the
+   `CNAME` file) decides the address; until it is saved, www shows "Site not found". Tick **Enforce HTTPS**
+   once the certificate is ready (up to an hour). From here site.thenines.club no longer answers until step 6.
 5. **Run** `migrations/037_www_address.sql`.
 6. **Squarespace** forwarding: site.thenines.club → `https://www.thenines.club`; lesronds.thenines.club →
    `https://www.thenines.club/lesronds/`; thenines.club → `https://www.thenines.club` (if not already).
 7. The public dinner map's **Member area** link (repo `map`) points to www.thenines.club/members/.
+
+Done on 2026-12-28: www.thenines.club serves the site (home, members, /lesronds/, /wons/).
 
 Members sign in once more (a login is kept per address).
 
@@ -714,8 +717,9 @@ Members sign in once more (a login is kept per address).
 
 The site is built and published by GitHub on every merge to `main` (`.github/workflows/publish.yml`), so
 each club's folder is created automatically. One-off setting: in the GitHub repo, **Settings → Pages →
-Build and deployment → Source: GitHub Actions**. The custom domain is `www.thenines.club` (DNS `CNAME`
-record for `site` pointing to `officeofthenines.github.io`, **Enforce HTTPS** ticked). Each publish shows
+Build and deployment → Source: GitHub Actions**. The custom domain is `www.thenines.club`, set in **Settings → Pages →
+Custom domain** (with GitHub Actions publishing the `CNAME` file in the repo is only a record of it); DNS: a
+`CNAME` record for `www` pointing to `officeofthenines.github.io`, **Enforce HTTPS** ticked. Each publish shows
 in the **Actions** tab; **Run workflow** there republishes without a code change.
 
 ### 4. Logo and favicons
